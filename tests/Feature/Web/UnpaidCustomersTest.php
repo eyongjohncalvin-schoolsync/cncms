@@ -144,6 +144,17 @@ class UnpaidCustomersTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('month', '2026-11'));
     }
 
+    public function test_record_payment_is_offered_only_for_the_current_month(): void
+    {
+        $this->actingAsRole('admin');
+
+        $this->get('/payments/unpaid')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canRecordPayment', true));
+
+        $this->get('/payments/unpaid?month=2026-10')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('month', '2026-10')->where('canRecordPayment', false));
+    }
+
     public function test_a_manager_sees_it_and_a_worker_does_not(): void
     {
         $this->actingAsRole('manager');

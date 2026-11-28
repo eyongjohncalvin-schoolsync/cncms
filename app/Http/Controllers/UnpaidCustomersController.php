@@ -97,7 +97,8 @@ class UnpaidCustomersController extends Controller
                 ->map(fn (Zone $zone): array => ['uuid' => $zone->uuid, 'name' => $zone->name])
                 ->values()
                 ->all(),
-            'canRecordPayment' => $this->context->can('payments.create'),
+            // Only for the month still open — a past month is closed (owner, 2026-11-28).
+            'canRecordPayment' => $month === $currentMonth && $this->context->can('payments.create'),
         ]);
     }
 }
