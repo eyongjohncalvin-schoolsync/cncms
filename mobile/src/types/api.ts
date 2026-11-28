@@ -1173,3 +1173,29 @@ export interface CancelFreeMonthsResponse {
     months_taken_back: number;
     data: FreeMonthGrantApi[];
 }
+
+// Missing phone number — GET /api/v1/customers/missing-phone (owner,
+// 2026-11-28), App\Services\MissingPhoneService::forZones().
+export interface MissingPhoneCustomerApi {
+    uuid: string;
+    name: string;
+    account_code: string;
+    zone_uuid: string | null;
+    zone_name: string | null;
+    /** On file but not usable on WhatsApp; null = nothing on file. */
+    phone: string | null;
+    location: string | null;
+}
+
+export interface MissingPhoneZoneCountApi {
+    zone_uuid: string | null;
+    zone_name: string;
+    missing: number;
+    total: number;
+}
+
+export interface MissingPhoneResponse {
+    summary: { missing: number; total: number };
+    zones: MissingPhoneZoneCountApi[];
+    customers: MissingPhoneCustomerApi[];
+}

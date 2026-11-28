@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Services\BillNotificationService;
 use App\Services\InvoiceService;
 use App\Services\ManuscriptService;
+use App\Services\SendQueueService;
 use App\Support\PaymentReceiptLink;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -114,6 +115,34 @@ class BillController extends Controller
                 'message' => $message,
             ],
         ]);
+    }
+
+    /**
+     * POST /api/v1/bills/{customer}/sent — the phone opened WhatsApp with
+     * this customer's bill (whatsappMessage()), so record the send on their
+     * latest bill exactly as the web "Send Bill" does: it leaves the To-send
+     * list and "Not sent yet" bill printing skips it (owner, 2026-11-28).
+     */
+    public function markSent(Request $request, Customer $customer): JsonResponse
+    {
+        $this->authorize('printBill', $customer);
+
+        $manuscript = $customer->latestManuscript;
+
+        if ($manuscript === null || $this->billNotifications->composeMessage($customer, $manuscript) === null) {
+            throw ValidationException::withMessages([
+                'customer' => ["{$customer->name} has no bill to send."],
+            ]);
+        }
+
+        app(SendQueueService::class)->recordBillSent(
+            $manuscript,
+            $request->user(),
+            'whatsapp_manual',
+            $this->billNotifications->normalizedPhone($customer),
+        );
+
+        return response()->json(['message' => 'Bill marked as sent.', 'period' => $manuscript->period]);
     }
 
     /**

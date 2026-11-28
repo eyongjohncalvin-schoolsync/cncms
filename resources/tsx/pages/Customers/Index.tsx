@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
-import { IconArchive, IconClockExclamation, IconCurrencyDollar, IconPlus, IconRestore, IconUpload, IconUserCheck } from '@tabler/icons-react';
+import { IconArchive, IconClockExclamation, IconPhoneOff, IconCurrencyDollar, IconPlus, IconRestore, IconUpload, IconUserCheck } from '@tabler/icons-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { TextInput } from '@/components/ui/TextInput';
 import { SelectInput } from '@/components/ui/SelectInput';
@@ -229,6 +229,14 @@ export default function CustomersIndex({
                             >
                                 <IconArchive size={18} stroke={2} />
                                 Archived
+                            </Link>
+                            {/* Owner, 2026-11-28: collect numbers so more bills go on WhatsApp. */}
+                            <Link
+                                href="/customers/missing-phone"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300 transition-colors hover:bg-slate-50"
+                            >
+                                <IconPhoneOff size={18} stroke={2} />
+                                Missing phone
                             </Link>
                             {/* Owner, 2026-10-28: rarely used — reached from here, not the menu. */}
                             {canSeeLate && (

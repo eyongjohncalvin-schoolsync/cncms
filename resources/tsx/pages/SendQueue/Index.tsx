@@ -218,6 +218,10 @@ export default function SendQueueIndex({ tab, can, counts, bill_period_label, re
                 <>
                     <p className="mb-3 text-xs text-slate-500">
                         {bill_period_label ? `${bill_period_label} bills` : 'Bills'} for active customers with something to pay. WhatsApp opens with the bill message ready to send.
+                        Press Skip when a number doesn&apos;t work — then print only those with Manuscripts → Generate Bills → &quot;Not sent on WhatsApp yet&quot;.{' '}
+                        <Link href="/customers/missing-phone" className="font-medium text-blue-600 hover:underline">
+                            Customers missing a phone number
+                        </Link>
                     </p>
                     {bills.data.length === 0 ? (
                         <EmptyState title="All bills are sent" description="Bills appear here after each month's billing run." />

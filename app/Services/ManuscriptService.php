@@ -12,6 +12,7 @@ use App\Models\Zone;
 use App\Repositories\Contracts\ManuscriptRepositoryInterface;
 use App\Repositories\Contracts\ZoneRepositoryInterface;
 use App\Support\CacheVersion;
+use App\Support\CameroonPhone;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -140,18 +141,92 @@ class ManuscriptService
     public function billRecipients(array $filters): array
     {
         $scoped = $this->scopedFilters($filters);
+        $delivery = self::deliveryOption($filters['delivery'] ?? null);
 
-        $customers = $this->manuscripts->all($scoped)
+        $customers = $this->billableManuscripts($scoped)
+            ->filter(fn (Manuscript $manuscript): bool => self::needsPrintedBill($manuscript, $delivery))
+            ->map(fn (Manuscript $manuscript): Customer => $manuscript->customer)
+            ->values();
+
+        return ['period' => $scoped['period'], 'customers' => $customers];
+    }
+
+    /**
+     * Which bills to print (owner, 2026-11-28 — send on WhatsApp, print only
+     * the rest, to save paper). How many each choice would print, plus how
+     * many of the month's bills could go on WhatsApp at all.
+     *
+     * @param  array<string, mixed>  $filters  billRecipients() keys.
+     * @return array{all: int, not_sent: int, no_whatsapp: int, sent: int}
+     */
+    public function billDeliverySplit(array $filters): array
+    {
+        $manuscripts = $this->billableManuscripts($this->scopedFilters($filters));
+
+        $notSent = $manuscripts->filter(fn (Manuscript $m): bool => self::needsPrintedBill($m, self::DELIVERY_NOT_SENT))->count();
+
+        return [
+            'all' => $manuscripts->count(),
+            'not_sent' => $notSent,
+            'no_whatsapp' => $manuscripts->filter(fn (Manuscript $m): bool => self::needsPrintedBill($m, self::DELIVERY_NO_WHATSAPP))->count(),
+            'sent' => $manuscripts->count() - $notSent,
+        ];
+    }
+
+    /** Print every bill. */
+    public const string DELIVERY_ALL = 'all';
+
+    /** Print only bills nobody has sent yet — a "Skip" on the To-send list counts as not sent. */
+    public const string DELIVERY_NOT_SENT = 'not_sent';
+
+    /** Print only customers with no usable WhatsApp number. */
+    public const string DELIVERY_NO_WHATSAPP = 'no_whatsapp';
+
+    /** @var list<string> */
+    public const array DELIVERY_OPTIONS = [self::DELIVERY_ALL, self::DELIVERY_NOT_SENT, self::DELIVERY_NO_WHATSAPP];
+
+    public static function deliveryOption(mixed $value): string
+    {
+        return in_array($value, self::DELIVERY_OPTIONS, true) ? $value : self::DELIVERY_ALL;
+    }
+
+    /**
+     * Whether a bill still needs paper under $delivery. A customer who asked
+     * for paper (preferred_channel = print) always gets one.
+     */
+    public static function needsPrintedBill(Manuscript $manuscript, string $delivery): bool
+    {
+        $customer = $manuscript->customer;
+
+        if ($delivery === self::DELIVERY_ALL || $customer?->preferred_channel === 'print') {
+            return true;
+        }
+
+        return match ($delivery) {
+            self::DELIVERY_NO_WHATSAPP => CameroonPhone::forWhatsapp($customer?->phone) === null,
+            self::DELIVERY_NOT_SENT => ! collect($manuscript->sent_log ?? [])
+                ->contains(fn (mixed $entry): bool => is_array($entry) && ($entry['channel'] ?? null) !== SendQueueService::CHANNEL_SKIPPED),
+            default => true,
+        };
+    }
+
+    /**
+     * The period's bills that get printed at all: active customers with
+     * something to pay, ordered zone then name (see billRecipients()).
+     *
+     * @param  array<string, mixed>  $scoped
+     * @return Collection<int, Manuscript>
+     */
+    private function billableManuscripts(array $scoped): Collection
+    {
+        return $this->manuscripts->all($scoped)
             // Archived customers never get here (ManuscriptRepository::scoped()).
             ->filter(fn (Manuscript $manuscript): bool => $manuscript->customer?->status === 'active'
                 && bccomp((string) $manuscript->total_bill, '0', 2) > 0)
             ->sortBy(fn (Manuscript $manuscript): string => mb_strtolower(
                 ($manuscript->customer?->zone?->name ?? '')."\0".($manuscript->customer?->name ?? '')
             ))
-            ->map(fn (Manuscript $manuscript): Customer => $manuscript->customer)
             ->values();
-
-        return ['period' => $scoped['period'], 'customers' => $customers];
     }
 
     /**

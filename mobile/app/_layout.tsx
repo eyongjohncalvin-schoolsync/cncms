@@ -236,6 +236,7 @@ function RootNavigation() {
                 options={{ presentation: 'modal', headerShown: true, title: 'Disconnections' }}
             />
             <Stack.Screen name="unpaid" options={{ presentation: 'modal', headerShown: true, title: 'Not paid yet' }} />
+            <Stack.Screen name="missing-phone" options={{ presentation: 'modal', headerShown: true, title: 'Missing phone number' }} />
             <Stack.Screen name="free-months/[uuid]" options={{ headerShown: true, title: 'Free months' }} />
             <Stack.Screen
                 name="complaints"

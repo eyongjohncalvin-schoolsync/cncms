@@ -58,7 +58,32 @@ interface ManuscriptsIndexProps {
     billBatches: BillBatch[];
     /** Zones with no active responsible collector — warned about before generating bills. */
     uncoveredZones?: number;
+    /** How many bills each "Which bills" choice would print — loaded when the dialog opens. */
+    billDelivery?: BillDeliverySplit;
 }
+
+type BillDeliveryOption = 'all' | 'not_sent' | 'no_whatsapp';
+
+interface BillDeliverySplit {
+    all: number;
+    not_sent: number;
+    no_whatsapp: number;
+    sent: number;
+}
+
+const DELIVERY_CHOICES: { value: BillDeliveryOption; label: string; hint: string }[] = [
+    {
+        value: 'not_sent',
+        label: 'Not sent on WhatsApp yet',
+        hint: 'Send bills from "To send" first (press Skip on any number that doesn’t work), then print what’s left.',
+    },
+    {
+        value: 'no_whatsapp',
+        label: 'No WhatsApp number only',
+        hint: 'Customers with no usable phone number on file.',
+    },
+    { value: 'all', label: 'All bills', hint: 'Every customer with something to pay.' },
+];
 
 function formatBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
@@ -83,7 +108,7 @@ function upcomingPeriod(): string {
     return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export default function ManuscriptsIndex({ period, filters, manuscripts, summary, zones, billBatches, uncoveredZones = 0 }: ManuscriptsIndexProps) {
+export default function ManuscriptsIndex({ period, filters, manuscripts, summary, zones, billBatches, uncoveredZones = 0, billDelivery }: ManuscriptsIndexProps) {
     const { auth } = usePage<PageProps>().props;
     // RBAC v2 Wave 4: display affordances from the shared permission matrix
     // (auth.user.permissions), each mirroring the matching ManuscriptPolicy
@@ -206,6 +231,14 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
     }, [billBatchesWorking]);
 
     const [generatingBills, setGeneratingBills] = useState(false);
+    // Which bills to print (owner, 2026-11-28): send on WhatsApp first, print the rest.
+    const [deliveryOpen, setDeliveryOpen] = useState(false);
+    const [delivery, setDelivery] = useState<BillDeliveryOption>('not_sent');
+
+    function openGenerateBills() {
+        setDeliveryOpen(true);
+        router.reload({ only: ['billDelivery'] });
+    }
 
     function generateBills() {
         // A warning, never a block: management may print anyway.
@@ -225,11 +258,15 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                 zone_uuid: filters.zone_uuid,
                 status: filters.status,
                 search: filters.search,
+                delivery,
             },
             {
                 preserveScroll: true,
                 onStart: () => setGeneratingBills(true),
-                onFinish: () => setGeneratingBills(false),
+                onFinish: () => {
+                    setGeneratingBills(false);
+                    setDeliveryOpen(false);
+                },
             },
         );
     }
@@ -371,12 +408,12 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                             <MenuItem>
                                 <button
                                     type="button"
-                                    onClick={generateBills}
+                                    onClick={openGenerateBills}
                                     disabled={generatingBills}
                                     className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors data-focus:bg-slate-100 disabled:opacity-50"
                                 >
                                     <IconReceipt2 size={16} stroke={1.75} />
-                                    Generate Bills (background)
+                                    Generate Bills…
                                 </button>
                             </MenuItem>
                         </Dropdown>
@@ -517,6 +554,8 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                                         </Badge>
                                         <span className="text-xs text-slate-500">
                                             {batch.total_bills} bills · {batch.total_zones} zones · {batch.template} ×{batch.density}
+                                            {batch.delivery === 'not_sent' && ' · not sent on WhatsApp'}
+                                            {batch.delivery === 'no_whatsapp' && ' · no WhatsApp number'}
                                         </span>
                                         <div className="ml-auto flex items-center gap-1">
                                             {working ? (
@@ -692,6 +731,60 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                     </>
                 )}
             </div>
+
+            <Modal open={deliveryOpen} onClose={() => setDeliveryOpen(false)} title={`Generate bills for ${period}`}>
+                <div className="space-y-3">
+                    <p className="text-sm text-slate-600">Which bills do you want to print?</p>
+                    {DELIVERY_CHOICES.map((choice) => (
+                        <label
+                            key={choice.value}
+                            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                                delivery === choice.value ? 'border-blue-500 bg-blue-50' : 'border-slate-200'
+                            }`}
+                        >
+                            <input
+                                type="radio"
+                                name="delivery"
+                                value={choice.value}
+                                checked={delivery === choice.value}
+                                onChange={() => setDelivery(choice.value)}
+                                className="mt-1"
+                            />
+                            <span className="flex-1">
+                                <span className="flex items-center justify-between gap-2">
+                                    <span className="text-sm font-semibold text-slate-800">{choice.label}</span>
+                                    <Badge tone="slate">
+                                        {billDelivery ? `${billDelivery[choice.value].toLocaleString()} to print` : '…'}
+                                    </Badge>
+                                </span>
+                                <span className="mt-0.5 block text-xs text-slate-500">{choice.hint}</span>
+                            </span>
+                        </label>
+                    ))}
+                    {billDelivery && (
+                        <p className="text-xs text-slate-500">
+                            {billDelivery.sent.toLocaleString()} of {billDelivery.all.toLocaleString()} bills already sent on WhatsApp.{' '}
+                            <a href="/to-send" className="font-medium text-blue-600 hover:underline">
+                                Open To send
+                            </a>
+                            . Customers who asked for a paper bill are always printed.
+                        </p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="secondary" onClick={() => setDeliveryOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={generateBills}
+                            disabled={generatingBills || (billDelivery !== undefined && billDelivery[delivery] === 0)}
+                        >
+                            <IconReceipt2 size={16} stroke={1.75} />
+                            Generate
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
 
             <Modal open={confirmOpen} onClose={closeConfirm} title="Run Manuscript Calculation">
                 <div className="flex flex-col gap-3">

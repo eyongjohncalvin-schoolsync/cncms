@@ -74,6 +74,9 @@ class ManuscriptController extends Controller
             'billBatches' => $this->billBatchesForPeriod($period),
             // Bills of these zones would print no collector — warned before generating.
             'uncoveredZones' => app(ZoneCoverageService::class)->uncoveredZoneCount(),
+            // Which bills to print — the counts behind each choice, loaded
+            // only when the Generate Bills dialog opens (owner, 2026-11-28).
+            'billDelivery' => Inertia::optional(fn (): array => $this->manuscripts->billDeliverySplit($filters)),
         ]);
     }
 
@@ -134,6 +137,7 @@ class ManuscriptController extends Controller
                 'template' => $batch->template,
                 'total_bills' => $batch->total_bills,
                 'total_zones' => $batch->total_zones,
+                'delivery' => $batch->filters['delivery'] ?? ManuscriptService::DELIVERY_ALL,
                 'error_message' => $batch->error_message,
                 'created_at' => $batch->created_at,
                 'completed_at' => $batch->completed_at,

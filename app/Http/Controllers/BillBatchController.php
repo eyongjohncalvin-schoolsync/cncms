@@ -8,6 +8,7 @@ use App\Models\BillBatch;
 use App\Models\BillBatchFile;
 use App\Models\Manuscript;
 use App\Services\BillBatchService;
+use App\Services\ManuscriptService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,11 +48,17 @@ class BillBatchController extends Controller
     {
         $this->authorize('printBills', Manuscript::class);
 
-        $filters = $request->only(['period', 'zone_uuid', 'status', 'search']);
+        $filters = $request->only(['period', 'zone_uuid', 'status', 'search', 'delivery']);
         $period = (string) ($filters['period'] ?? now()->format('Y-m'));
 
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) {
             return back()->with('error', "Invalid period \"{$period}\" — expected format YYYY-MM.");
+        }
+
+        $filters['delivery'] = $request->input('delivery', ManuscriptService::DELIVERY_ALL);
+
+        if (! in_array($filters['delivery'], ManuscriptService::DELIVERY_OPTIONS, true)) {
+            return back()->with('error', 'Choose which bills to print.');
         }
 
         try {

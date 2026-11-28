@@ -573,6 +573,25 @@ export interface UnpaidCustomer extends PreRunReviewCustomer {
     pending_amount: string | null;
 }
 
+/** A row of /customers/missing-phone (MissingPhoneService) — an active customer with no usable WhatsApp number. */
+export interface MissingPhoneCustomer {
+    uuid: string;
+    name: string;
+    account_code: string;
+    zone_uuid: string | null;
+    zone_name: string | null;
+    /** On file but not usable; null = nothing on file. */
+    phone: string | null;
+    location: string | null;
+}
+
+export interface MissingPhoneZoneCount {
+    zone_uuid: string | null;
+    zone_name: string;
+    missing: number;
+    total: number;
+}
+
 export interface UnpaidSummary {
     unpaid_count: number;
     unpaid_total: string;
@@ -1152,6 +1171,8 @@ export interface BillBatch {
     template: string;
     total_bills: number;
     total_zones: number;
+    /** Which bills it printed (2026-11-28): all, not sent on WhatsApp yet, or no WhatsApp number. */
+    delivery: 'all' | 'not_sent' | 'no_whatsapp';
     error_message: string | null;
     created_at: string;
     completed_at: string | null;

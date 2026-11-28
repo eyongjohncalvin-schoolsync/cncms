@@ -6,10 +6,13 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerRecordExportController;
 use App\Http\Controllers\CustomerStatementController;
 use App\Http\Controllers\LateRegistrationController;
+use App\Http\Controllers\MissingPhoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
 Route::get('customers/create', [CustomerController::class, 'create'])->name('customers.create');
+// Active customers with no usable WhatsApp number — collect numbers, print fewer bills (owner, 2026-11-28).
+Route::get('customers/missing-phone', [MissingPhoneController::class, 'index'])->name('customers.missing-phone');
 Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
 Route::post('customers/import', [CustomerController::class, 'import'])->name('customers.import');
 // The add-customer form's live installation preview (installation phase 2) — writes nothing.

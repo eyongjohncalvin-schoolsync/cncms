@@ -9,7 +9,7 @@ import { BillHistoryCard } from '../../../src/components/customers/BillHistoryCa
 import { getCustomerByUuid, parseLocalCustomerPromo, parseLocalCustomerServices } from '../../../src/db/customers';
 import { promoLabel } from '../../../src/utils/installation';
 import { getLastPaymentForCustomer } from '../../../src/db/payments';
-import { fetchBillWhatsappMessage } from '../../../src/api/bills';
+import { fetchBillWhatsappMessage, markBillSent } from '../../../src/api/bills';
 import { extractErrorMessage } from '../../../src/api/client';
 import { useAuth } from '../../../src/auth/AuthContext';
 import { colors } from '../../../src/theme/colors';
@@ -171,6 +171,9 @@ export default function CustomerDetailScreen() {
             }
 
             await Linking.openURL(link);
+            // Counts as sent: it leaves "To send" and isn't printed with the
+            // "Not sent yet" bills. Best effort — WhatsApp is already open.
+            markBillSent(uuid).catch(() => undefined);
         } catch (error) {
             Alert.alert('Could not prepare WhatsApp message', extractErrorMessage(error, "Couldn't reach the server."));
         } finally {

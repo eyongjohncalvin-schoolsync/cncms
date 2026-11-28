@@ -20,3 +20,7 @@ Route::get('bills/{customer}/whatsapp-message', [BillController::class, 'whatsap
 // Mobile customer screen: recent bills with paid status + signed statement
 // links (Api\BillController::history()).
 Route::get('bills/{customer}/history', [BillController::class, 'history']);
+
+// The phone opened WhatsApp with the bill — record it so the bill leaves
+// "To send" and "Not sent yet" bill printing skips it (owner, 2026-11-28).
+Route::post('bills/{customer}/sent', [BillController::class, 'markSent']);

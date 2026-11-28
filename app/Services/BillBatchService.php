@@ -72,7 +72,7 @@ class BillBatchService
      * immediately — with a real (database) queue connection the artifacts
      * almost certainly do not exist yet when this returns.
      *
-     * @param  array<string, mixed>  $filters  billRecipients() keys: zone_uuid, status, search (period is forced to $period).
+     * @param  array<string, mixed>  $filters  billRecipients() keys: zone_uuid, status, search, delivery (period is forced to $period).
      */
     public function dispatch(string $period, array $filters, ?int $userId): BillBatch
     {
@@ -82,7 +82,11 @@ class BillBatchService
 
         if ($customers->isEmpty()) {
             throw ValidationException::withMessages([
-                'period' => ["No active customer has anything to pay for {$resolvedPeriod} — nothing to generate."],
+                'period' => [match (ManuscriptService::deliveryOption($filters['delivery'] ?? null)) {
+                    ManuscriptService::DELIVERY_NOT_SENT => "Every bill for {$resolvedPeriod} has been sent on WhatsApp — nothing left to print.",
+                    ManuscriptService::DELIVERY_NO_WHATSAPP => "Every customer billed for {$resolvedPeriod} has a WhatsApp number — nothing to print.",
+                    default => "No active customer has anything to pay for {$resolvedPeriod} — nothing to generate.",
+                }],
             ]);
         }
 
@@ -105,6 +109,8 @@ class BillBatchService
                 'zone_uuid' => $filters['zone_uuid'] ?? null,
                 'status' => $filters['status'] ?? null,
                 'search' => $filters['search'] ?? null,
+                // Which bills (owner, 2026-11-28): all, not sent on WhatsApp yet, or no WhatsApp number.
+                'delivery' => ManuscriptService::deliveryOption($filters['delivery'] ?? null),
             ], fn ($v): bool => $v !== null && $v !== ''),
             'total_bills' => $customers->count(),
             'total_zones' => $byZone->count(),

@@ -82,6 +82,13 @@ export default function MoreScreen() {
                     accentColor: colors.danger,
                 },
                 {
+                    title: 'Missing phone number',
+                    subtitle: 'Customers we can’t send bills to on WhatsApp — collect their numbers',
+                    href: '/missing-phone',
+                    permission: 'customers.view',
+                    accentColor: colors.accent.customers,
+                },
+                {
                     title: 'Disconnections',
                     subtitle: 'Customers flagged for non-payment in your zone',
                     href: '/disconnections',

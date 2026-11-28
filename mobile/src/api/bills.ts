@@ -32,3 +32,12 @@ export async function fetchBillHistory(uuid: string): Promise<BillHistoryRespons
 
     return data;
 }
+
+/**
+ * POST /api/v1/bills/{uuid}/sent — records that WhatsApp was opened with
+ * this customer's bill, so it leaves "To send" and "Not sent yet" bill
+ * printing skips it (owner, 2026-11-28). Same gate as the message itself.
+ */
+export async function markBillSent(uuid: string): Promise<void> {
+    await apiClient.post(`/bills/${uuid}/sent`);
+}

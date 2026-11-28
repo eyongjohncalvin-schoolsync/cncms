@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\FreeMonthGrantController;
+use App\Http\Controllers\Api\MissingPhoneController;
 use Illuminate\Support\Facades\Route;
 
 // Registered ahead of the apiResource below so the literal
@@ -19,6 +20,8 @@ Route::get('customers/eligible-for-disconnection', [CustomerController::class, '
 // (installation phase 2) — offers and the live preview. Literal segments,
 // so registered ahead of the apiResource like the route above.
 Route::get('customers/installation-options', [CustomerController::class, 'installationOptions']);
+// Active customers with no usable WhatsApp number (owner, 2026-11-28).
+Route::get('customers/missing-phone', [MissingPhoneController::class, 'index']);
 Route::post('customers/installation-preview', [CustomerController::class, 'installationPreview']);
 
 // Named with an 'api.' prefix so these don't collide with the web
