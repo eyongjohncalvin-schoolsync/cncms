@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PaymentReversalRequestController;
+use App\Http\Controllers\Api\UnpaidCustomersController;
 use Illuminate\Support\Facades\Route;
 
 // Prepayment offers on sale, at the caller's branch price — the phone caches
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('payments/prepayment-offers', [PaymentController::class, 'prepaymentOffers']);
 // Payments this month in the agent's zones that someone else took — usually at the office (owner, 2026-10-28).
 Route::get('payments/by-others', [PaymentController::class, 'byOthers']);
+// "Not paid yet" — who has not paid this month's bill, before the next manuscript (owner, 2026-11-28).
+Route::get('payments/unpaid', [UnpaidCustomersController::class, 'index']);
 
 // Named with an 'api.' prefix so these don't collide with the web
 // panel's identically-shaped route names — see routes/web/payments.php.

@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Models\Payment;
+use App\Models\Zone;
+use App\Services\ManuscriptPreRunReviewService;
+use App\Services\ZoneService;
+use App\Support\BusinessTimezone;
+use App\Support\TenantContext;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * "Not paid yet" (owner, 2026-11-28): the customers who have not paid a
+ * month's bill, live — before, not after, the next manuscript is generated.
+ * The list itself is App\Services\ManuscriptPreRunReviewService::
+ * unpaidForBillMonth(), the same rule the next manuscript run applies.
+ *
+ * A role limited to its own zones sees only the zones it covers.
+ */
+class UnpaidCustomersController extends Controller
+{
+    private const int PER_PAGE = 25;
+
+    public function __construct(
+        private readonly ManuscriptPreRunReviewService $review,
+        private readonly ZoneService $zones,
+        private readonly TenantContext $context,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $this->authorize('viewUnpaid', Payment::class);
+
+        $currentMonth = BusinessTimezone::currentPeriod();
+        $month = $request->string('month')->toString();
+
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) || $month > $currentMonth) {
+            $month = $currentMonth;
+        }
+
+        $zoneUuid = $request->string('zone_uuid')->toString() ?: null;
+        $picked = $zoneUuid !== null ? $this->zones->all()->firstWhere('uuid', $zoneUuid)?->id : null;
+
+        if ($picked !== null && ! $this->context->coversZone($picked)) {
+            $picked = null;
+        }
+
+        $zoneUuid = $picked !== null ? $zoneUuid : null;
+        // Nothing picked: everything for an office role, their own zones for a zone-limited one.
+        $zoneIds = $picked ?? $this->context->zoneIds;
+
+        $tab = $request->string('tab')->toString() === 'pending' ? 'pending' : 'unpaid';
+        $search = trim($request->string('search')->toString());
+
+        $result = $this->review->unpaidForBillMonth($month, $zoneIds);
+
+        $rows = collect($result[$tab]);
+
+        if ($search !== '') {
+            $needle = Str::lower($search);
+            $rows = $rows->filter(fn (array $row): bool => Str::contains(Str::lower($row['name'].' '.$row['phone'].' '.$row['account_code']), $needle));
+        }
+
+        $page = max(1, $request->integer('page', 1));
+        $paginator = new LengthAwarePaginator(
+            $rows->forPage($page, self::PER_PAGE)->values(),
+            $rows->count(),
+            self::PER_PAGE,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        return Inertia::render('Payments/Unpaid', [
+            'month' => $month,
+            'currentMonth' => $currentMonth,
+            'filters' => ['zone_uuid' => $zoneUuid, 'tab' => $tab, 'search' => $search !== '' ? $search : null],
+            'summary' => $result['summary'],
+            'customers' => [
+                'data' => $paginator->items(),
+                'links' => $paginator->linkCollection()->toArray(),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'last_page' => $paginator->lastPage(),
+                ],
+            ],
+            'zones' => $this->zones->all()
+                ->filter(fn (Zone $zone): bool => $this->context->coversZone($zone->id))
+                ->map(fn (Zone $zone): array => ['uuid' => $zone->uuid, 'name' => $zone->name])
+                ->values()
+                ->all(),
+            'canRecordPayment' => $this->context->can('payments.create'),
+        ]);
+    }
+}

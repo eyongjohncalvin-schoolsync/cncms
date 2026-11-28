@@ -13,6 +13,7 @@ use App\Models\InstallationOffer;
 use App\Models\Manuscript;
 use App\Models\User;
 use App\Support\CacheVersion;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -369,6 +370,105 @@ class FreeMonthGrantService
         } while ($moved);
 
         return $start;
+    }
+
+    /**
+     * Every free-month request of $customer, newest first, as the customer
+     * page (web) and the phone's free-months screen show it — with what
+     * $viewer may do on each.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function rowsFor(Customer $customer, User $viewer): array
+    {
+        return FreeMonthGrant::query()
+            ->with(['service', 'requestedBy', 'decidedBy'])
+            ->where('customer_id', $customer->id)
+            ->latest('id')
+            ->get()
+            ->map(fn (FreeMonthGrant $grant): array => [
+                'uuid' => $grant->uuid,
+                'group_uuid' => $grant->group_uuid,
+                'service' => $grant->service?->name ?? 'All services',
+                'months' => (int) $grant->months,
+                'reason' => $grant->reason,
+                'reason_label' => FreeMonthGrant::REASON_LABELS[$grant->reason] ?? $grant->reason,
+                'note' => $grant->note,
+                'status' => $grant->status,
+                'start_period' => $grant->start_period,
+                'end_period' => $grant->endPeriod(),
+                'requested_by_name' => $grant->requestedBy?->name,
+                'decided_by_name' => $grant->decidedBy?->name,
+                'rejection_reason' => $grant->rejection_reason,
+                'cancel_reason' => $grant->cancel_reason,
+                'created_at' => $grant->created_at?->toIso8601String(),
+                'can' => [
+                    'decide' => $viewer->can('approve', $grant),
+                    'cancel' => $viewer->can('cancel', $grant),
+                ],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Cancels a whole request given by mistake (owner, 2026-11-28). Months
+     * of a past (locked) month stay given — those bills are closed; from the
+     * current month on nothing is free any more, and the current and any
+     * already generated later months are recalculated, so the bill comes
+     * back. A request not started yet (waiting for the installation to be
+     * paid) is simply cancelled. A request still awaiting approval is
+     * rejected instead, not cancelled.
+     *
+     * @return int months taken back
+     */
+    public function cancelGroup(string $groupUuid, User $actor, string $reason): int
+    {
+        return DB::transaction(function () use ($groupUuid, $actor, $reason): int {
+            $grants = FreeMonthGrant::query()->where('group_uuid', $groupUuid)->with('customer')->lockForUpdate()->get()
+                ->filter(fn (FreeMonthGrant $grant): bool => self::isCancellable($grant, $this->lock->currentPeriod()));
+
+            if ($grants->isEmpty()) {
+                throw ValidationException::withMessages(['grant' => 'There are no free months left to cancel on this request.']);
+            }
+
+            $customer = $grants->first()->customer;
+            $from = $this->lock->currentPeriod();
+            $takenBack = 0;
+
+            foreach ($grants as $grant) {
+                $used = $grant->status === FreeMonthGrant::STATUS_APPROVED && $grant->start_period !== null
+                    ? max(0, self::monthsBetween($grant->start_period, $from))
+                    : 0;
+                $takenBack += (int) $grant->months - $used;
+                $note = 'Cancelled by '.$actor->name.' from '.Carbon::createFromFormat('!Y-m', $from)->format('M Y')
+                    .($used > 0 ? ' (was '.$grant->months.' months)' : '').': '.$reason;
+
+                $grant->update($used > 0
+                    ? ['months' => $used, 'cancelled_at' => now(), 'cancel_reason' => $note]
+                    : ['status' => FreeMonthGrant::STATUS_CANCELLED, 'cancelled_at' => now(), 'cancel_reason' => $note]);
+            }
+
+            $this->recalculateFrom($customer, $from);
+            $customer->touch();
+            $this->forgetCustomerCache($customer);
+
+            return $takenBack;
+        });
+    }
+
+    /**
+     * True when $grant still has months to take back from $currentPeriod on:
+     * given and not over yet, or waiting for its installation to be paid.
+     */
+    public static function isCancellable(FreeMonthGrant $grant, string $currentPeriod): bool
+    {
+        if ($grant->status === FreeMonthGrant::STATUS_AWAITING_INSTALLATION_PAYMENT) {
+            return true;
+        }
+
+        return $grant->status === FreeMonthGrant::STATUS_APPROVED
+            && ($grant->start_period === null || (string) $grant->endPeriod() >= $currentPeriod);
     }
 
     /**

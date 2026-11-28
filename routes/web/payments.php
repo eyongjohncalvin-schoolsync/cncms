@@ -5,12 +5,15 @@ declare(strict_types=1);
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\PaymentReversalRequestController;
+use App\Http\Controllers\UnpaidCustomersController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
 // Collectors' requests for the office to reverse a payment (owner, 2026-10-28).
 Route::get('payments/reversal-requests', [PaymentReversalRequestController::class, 'index'])->name('payments.reversal-requests');
 Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
+// "Not paid yet" — who has not paid this month's bill, before the next manuscript (owner, 2026-11-28).
+Route::get('payments/unpaid', [UnpaidCustomersController::class, 'index'])->name('payments.unpaid');
 Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
 Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
 

@@ -36,6 +36,8 @@ Route::middleware('not-impersonating:money')->group(function () {
     Route::post('customers/{customer}/free-months', [FreeMonthGrantController::class, 'store'])->name('free-months.store');
     Route::post('free-months/{freeMonthGrant}/approve', [FreeMonthGrantController::class, 'approve'])->name('free-months.approve');
     Route::post('free-months/{freeMonthGrant}/reject', [FreeMonthGrantController::class, 'reject'])->name('free-months.reject');
+    // Free months given by mistake (owner, 2026-11-28).
+    Route::post('free-months/{freeMonthGrant}/cancel', [FreeMonthGrantController::class, 'cancel'])->name('free-months.cancel');
 
     // Compensation for a whole zone or branch (CompensationBatchPolicy).
     Route::post('compensation', [CompensationController::class, 'store'])->name('compensation.store');

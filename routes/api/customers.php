@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\FreeMonthGrantController;
 use Illuminate\Support\Facades\Route;
 
 // Registered ahead of the apiResource below so the literal
@@ -26,3 +27,6 @@ Route::apiResource('customers', CustomerController::class)->names('api.customers
 Route::patch('customers/{customer}/disconnect', [CustomerController::class, 'disconnect']);
 Route::patch('customers/{customer}/suspend', [CustomerController::class, 'suspend']);
 Route::patch('customers/{customer}/reconnect', [CustomerController::class, 'reconnect']);
+// Free months: the list, and cancelling months given by mistake (owner, 2026-11-28).
+Route::get('customers/{customer}/free-months', [FreeMonthGrantController::class, 'index']);
+Route::post('free-months/{freeMonthGrant}/cancel', [FreeMonthGrantController::class, 'cancel']);

@@ -1120,3 +1120,56 @@ export interface ApiErrorBody {
     /** Present with code MAINTENANCE (503) — App\Models\MaintenanceWindow::toNotice(). */
     maintenance?: { starts_at: string; ends_at: string; message: string | null };
 }
+
+/** One customer on "Not paid yet" (GET /api/v1/payments/unpaid, owner 2026-11-28). */
+export interface UnpaidCustomerApi {
+    uuid: string;
+    name: string;
+    account_code: string;
+    zone_uuid: string | null;
+    zone_name: string | null;
+    phone: string | null;
+    /** The monthly bill (what the next month charges). */
+    bill: string;
+    /** That month's bill total (bill + arrears − credit); null when none was generated. */
+    amount_due: string | null;
+    /** Recorded, not yet verified ("waiting" list only). */
+    pending_amount: string | null;
+    last_payment_date: string | null;
+}
+
+export interface UnpaidCustomersResponse {
+    month: string;
+    current_month: string;
+    summary: { unpaid_count: number; unpaid_total: string; pending_count: number; pending_total: string };
+    unpaid: UnpaidCustomerApi[];
+    pending: UnpaidCustomerApi[];
+}
+
+export type FreeMonthGrantStatusApi = 'awaiting_installation_payment' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled';
+
+/** One free-month request (GET /api/v1/customers/{uuid}/free-months). */
+export interface FreeMonthGrantApi {
+    uuid: string;
+    group_uuid: string;
+    service: string;
+    months: number;
+    reason: string;
+    reason_label: string;
+    note: string | null;
+    status: FreeMonthGrantStatusApi;
+    start_period: string | null;
+    end_period: string | null;
+    requested_by_name: string | null;
+    decided_by_name: string | null;
+    rejection_reason: string | null;
+    cancel_reason: string | null;
+    created_at: string | null;
+    can: { decide: boolean; cancel: boolean };
+}
+
+export interface CancelFreeMonthsResponse {
+    message: string;
+    months_taken_back: number;
+    data: FreeMonthGrantApi[];
+}

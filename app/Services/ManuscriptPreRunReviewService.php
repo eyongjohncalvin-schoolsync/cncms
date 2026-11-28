@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Customer;
+use App\Models\Manuscript;
 use App\Models\Payment;
 use App\Repositories\Contracts\CustomerRepositoryInterface;
 use App\Support\Billing\FreeMonthPlan;
@@ -71,11 +72,96 @@ final class ManuscriptPreRunReviewService
      */
     public function reviewList(string $period, ?int $zoneId = null, ?Carbon $asOf = null): array
     {
+        ['flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDateByCustomer] = $this->flagged($period, $zoneId, $asOf);
+
+        return [
+            'summary' => [
+                'count' => $flagged->count(),
+                'total_exposure' => $this->sumCharges($flagged, $charges),
+            ],
+            'customers' => $flagged
+                ->map(fn (Customer $customer): array => $this->shape($customer, $lastPaymentDateByCustomer->get($customer->id), $charges[$customer->id]))
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * "Not paid yet" (owner, 2026-11-28): who has not paid the $billMonth
+     * bill, live, without waiting for the next manuscript. It is exactly the
+     * pre-run review for the FOLLOWING period — that run is the one that
+     * consumes the money paid against $billMonth's bill — so the page and
+     * the run can never disagree about who paid.
+     *
+     * The one addition: a customer whose payment is recorded but still
+     * waiting for verification is not "unpaid" to the office, so those are
+     * split out into their own list instead of being mixed in.
+     *
+     * @param  int|list<int>|null  $zoneIds
+     * @return array{summary: array{unpaid_count: int, unpaid_total: string, pending_count: int, pending_total: string}, unpaid: list<array<string, mixed>>, pending: list<array<string, mixed>>}
+     */
+    public function unpaidForBillMonth(string $billMonth, int|array|null $zoneIds = null): array
+    {
+        $nextPeriod = Carbon::createFromFormat('!Y-m', $billMonth)->addMonthNoOverflow()->format('Y-m');
+
+        ['flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDates] = $this->flagged($nextPeriod, $zoneIds, null);
+
+        $ids = $flagged->pluck('id')->all();
+
+        $pendingByCustomer = $ids === [] ? collect() : Payment::query()
+            ->whereIn('customer_id', $ids)
+            ->subscription()
+            ->where('verification_status', 'pending')
+            ->whereNull('processed_period')
+            ->whereNull('reversed_at')
+            ->selectRaw('customer_id, SUM(amount) as pending_amount')
+            ->groupBy('customer_id')
+            ->pluck('pending_amount', 'customer_id');
+
+        // What the $billMonth bill asked for (bill + arrears - credit).
+        $dueByCustomer = $ids === [] ? collect() : Manuscript::query()
+            ->whereIn('customer_id', $ids)
+            ->where('period', $billMonth)
+            ->pluck('total_bill', 'customer_id');
+
+        [$pending, $unpaid] = $flagged->partition(fn (Customer $customer): bool => $pendingByCustomer->has($customer->id));
+
+        $row = fn (Customer $customer): array => [
+            ...$this->shape($customer, $lastPaymentDates->get($customer->id), $charges[$customer->id]),
+            'account_code' => $customer->accountCode(),
+            'amount_due' => $dueByCustomer->has($customer->id) ? $this->normalize((string) $dueByCustomer[$customer->id]) : null,
+            'pending_amount' => $pendingByCustomer->has($customer->id) ? $this->normalize((string) $pendingByCustomer[$customer->id]) : null,
+        ];
+
+        return [
+            'summary' => [
+                'unpaid_count' => $unpaid->count(),
+                'unpaid_total' => $this->sumCharges($unpaid, $charges),
+                'pending_count' => $pending->count(),
+                'pending_total' => $pending->reduce(
+                    fn (string $carry, Customer $customer): string => bcadd($carry, $this->normalize((string) $pendingByCustomer[$customer->id]), self::SCALE),
+                    '0.00'
+                ),
+            ],
+            'unpaid' => $unpaid->map($row)->values()->all(),
+            'pending' => $pending->map($row)->values()->all(),
+        ];
+    }
+
+    /**
+     * The flagging itself (rules 1–5 in the class doc), shared by
+     * reviewList() and unpaidForBillMonth().
+     *
+     * @param  int|list<int>|null  $zoneIds
+     * @return array{flagged: Collection<int, Customer>, charges: Collection<int, string>, last_payment_dates: Collection<int, string>}
+     */
+    private function flagged(string $period, int|array|null $zoneIds, ?Carbon $asOf): array
+    {
         // Same cutoff as ManuscriptCalculator::calculate(): prepaid coverage
         // is judged at the start of the period being billed, not today.
         $asOf ??= Carbon::createFromFormat('!Y-m', $period)->startOfMonth();
 
-        $candidates = $this->customers->activeWithLatestManuscript($zoneId);
+        $candidates = $this->customers->activeWithLatestManuscript($zoneIds);
         $customerIds = $candidates->pluck('id')->all();
 
         $customerIdsWithEligiblePayment = Payment::query()
@@ -113,19 +199,19 @@ final class ManuscriptPreRunReviewService
             ->reject(fn (Customer $customer): bool => $this->coveredByCredit($customer, $charges[$customer->id]))
             ->values();
 
-        return [
-            'summary' => [
-                'count' => $flagged->count(),
-                'total_exposure' => $flagged->reduce(
-                    fn (string $carry, Customer $customer): string => bcadd($carry, $charges[$customer->id], self::SCALE),
-                    '0.00'
-                ),
-            ],
-            'customers' => $flagged
-                ->map(fn (Customer $customer): array => $this->shape($customer, $lastPaymentDateByCustomer->get($customer->id), $charges[$customer->id]))
-                ->values()
-                ->all(),
-        ];
+        return ['flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDateByCustomer];
+    }
+
+    /**
+     * @param  Collection<int, Customer>  $customers
+     * @param  Collection<int, string>  $charges
+     */
+    private function sumCharges(Collection $customers, Collection $charges): string
+    {
+        return $customers->reduce(
+            fn (string $carry, Customer $customer): string => bcadd($carry, $charges[$customer->id], self::SCALE),
+            '0.00'
+        );
     }
 
     /**

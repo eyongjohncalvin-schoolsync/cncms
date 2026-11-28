@@ -39,6 +39,14 @@ class PaymentPolicy
     }
 
     /**
+     * The "Not paid yet" page (customers who have not paid this month's bill).
+     */
+    public function viewUnpaid(User $user): bool
+    {
+        return $this->context->can('payments.view_unpaid');
+    }
+
+    /**
      * The worker branch here is an explicit per-user grant, not a role
      * widening — a plain `'worker'` added to isAnyOf(...) below would open
      * payment-recording to EVERY worker, which is not what was asked for.

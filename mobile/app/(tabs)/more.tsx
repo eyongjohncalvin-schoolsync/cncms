@@ -75,6 +75,13 @@ export default function MoreScreen() {
                     accentColor: colors.accent.payment,
                 },
                 {
+                    title: 'Not paid yet',
+                    subtitle: 'Who hasn’t paid this month’s bill — live, before the next manuscript',
+                    href: '/unpaid',
+                    permission: 'payments.view_unpaid',
+                    accentColor: colors.danger,
+                },
+                {
                     title: 'Disconnections',
                     subtitle: 'Customers flagged for non-payment in your zone',
                     href: '/disconnections',

@@ -439,6 +439,14 @@ export default function PaymentsIndex({ payments, filters, statusCounts, reversa
                         Reversal requests ({reversal_requests_count})
                     </Link>
                 )}
+                {hasPermission(auth.user?.permissions, 'payments.view_unpaid') && (
+                    <Link
+                        href="/payments/unpaid"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-50"
+                    >
+                        Not paid yet
+                    </Link>
+                )}
                 {(hasPermission(auth.user?.permissions, 'payments.create') || auth.user?.can_record_payments) && (
                     <Link
                         href="/payments/create"

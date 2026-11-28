@@ -6,6 +6,7 @@ import {
     IconUsers,
     IconMapPin,
     IconCash,
+    IconCashOff,
     IconFileDescription,
     IconUserCog,
     IconSettings,
@@ -164,6 +165,10 @@ const handOverNavItem = { href: '/cash/hand-over', labelKey: 'common.hand_over',
 // Vouchers / bons de caisse — VoucherPolicy::viewAny.
 const vouchersNavItem = { href: '/vouchers', labelKey: 'common.vouchers', icon: IconFileInvoice, accent: 'emerald' as const };
 
+// "Not paid yet" — who has not paid this month's bill, before the next
+// manuscript (UnpaidCustomersController, `payments.view_unpaid`).
+const unpaidNavItem = { href: '/payments/unpaid', labelKey: 'common.not_paid_yet', icon: IconCashOff, accent: 'red' as const };
+
 // "To send" — receipts (`payments.view`) and this month's bills
 // (`manuscripts.send_bill`) still waiting to reach the customer.
 const sendQueueNavItem = { href: '/to-send', labelKey: 'common.to_send', icon: IconSend, accent: 'green' as const };
@@ -212,6 +217,7 @@ export function buildVisibleNavItems(permissions: string[] = [], branchFenced = 
 
     return [
         ...navItems.filter((item) => !item.permission || can(item.permission)),
+        ...(can('payments.view_unpaid') ? [unpaidNavItem] : []),
         ...(can('customers.status_board') ? [disconnectionsNavItem] : []),
         // The agent variant — only when the user has the eligibility board
         // but NOT the full status board (which supersedes it).
@@ -304,9 +310,15 @@ export function AppNav({
                     // against the path portion so the "Flagged Customers" entry
                     // still highlights correctly.
                     const itemPath = item.href.split('?')[0];
+                    // A deeper entry (e.g. /payments/unpaid) wins over its parent (/payments).
+                    const deeperMatch = visibleNavItems.some((other) => {
+                        const otherPath = other.href.split('?')[0];
+
+                        return otherPath.length > itemPath.length && otherPath.startsWith(itemPath) && currentPath.startsWith(otherPath);
+                    });
                     const active = item.labelKey === settingsNavItem.labelKey
                         ? currentPath.startsWith('/settings')
-                        : currentPath.startsWith(itemPath);
+                        : currentPath.startsWith(itemPath) && !deeperMatch;
                     const accent = NAV_ACCENTS[item.accent];
 
                     return (

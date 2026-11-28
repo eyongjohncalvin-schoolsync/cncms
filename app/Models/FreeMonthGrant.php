@@ -39,8 +39,10 @@ use Illuminate\Support\Carbon;
  *    charge is fully paid or waived (D3, D4);
  *  - anything beyond the offer, and every compensation grant →
  *    pending_approval → approved | rejected (maker ≠ checker, D8);
- *  - cancelled — revoked (installation refunded), with any not-yet-used
- *    months forfeited.
+ *  - cancelled — revoked (installation refunded), or cancelled by hand as a
+ *    mistake (FreeMonthGrantService::cancelGroup(), 2026-11-28), with any
+ *    not-yet-used months forfeited; a partly used grant stays approved with
+ *    `months` cut to the months already past and `cancel_reason` set.
  *
  * @property int $months
  * @property ?string $start_period

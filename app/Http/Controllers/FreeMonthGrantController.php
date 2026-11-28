@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\DataTransferObjects\ArrearsAdjustmentData;
+use App\Http\Requests\CancelFreeMonthGrantRequest;
 use App\Http\Requests\RejectFreeMonthGrantRequest;
 use App\Http\Requests\StoreFreeMonthGrantRequest;
 use App\Models\Customer;
@@ -81,5 +82,17 @@ class FreeMonthGrantController extends Controller
         $this->grants->rejectGroup($freeMonthGrant->group_uuid, $request->user(), $request->validated('reason'));
 
         return back()->with('success', 'Free months rejected.');
+    }
+
+    /**
+     * Free months given by mistake: nothing is free from the current month
+     * on, and that month's bill (and any later one already generated) is
+     * worked out again.
+     */
+    public function cancel(CancelFreeMonthGrantRequest $request, FreeMonthGrant $freeMonthGrant): RedirectResponse
+    {
+        $takenBack = $this->grants->cancelGroup($freeMonthGrant->group_uuid, $request->user(), $request->validated('reason'));
+
+        return back()->with('success', "Free months cancelled — {$takenBack} month".($takenBack === 1 ? '' : 's').' taken back. The bill is charged again from this month.');
     }
 }

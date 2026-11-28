@@ -36,6 +36,10 @@ final class PermissionSplits
         'complaints.take_jobs' => ['complaints.resolve'],
         // Every role saw the dashboard's money; it starts with those who see the bills behind it.
         'dashboard.money' => ['manuscripts.view'],
+        // "Not paid yet" (2026-11-28) shows what the bills would: given to those who see them.
+        'payments.view_unpaid' => ['manuscripts.view'],
+        // Cancelling free months given by mistake (2026-11-28): those who approve them.
+        'compensation.cancel' => ['compensation.approve'],
     ];
 
     /**

@@ -15,7 +15,7 @@ const STATUS: Record<FreeMonthGrantStatus, { label: string; tone: 'slate' | 'gre
     pending_approval: { label: 'Awaiting approval', tone: 'yellow' },
     approved: { label: 'Given', tone: 'green' },
     rejected: { label: 'Rejected', tone: 'red' },
-    cancelled: { label: 'Forfeited', tone: 'slate' },
+    cancelled: { label: 'Cancelled', tone: 'slate' },
 };
 
 /**
@@ -75,6 +75,20 @@ function GrantRow({ grant }: { grant: FreeMonthGrantRow }) {
         router.post(`/free-months/${grant.uuid}/${decision}`, decision === 'reject' ? { reason } : {}, { preserveScroll: true });
     };
 
+    // Given by mistake: nothing free from this month on, and the bill comes back.
+    const cancel = () => {
+        const reason = window.prompt(
+            'Cancel these free months? Nothing will be free from this month on and the bill will be charged again. Months of past (closed) months stay given.\n\nWhy are they cancelled?',
+        );
+        if (reason === null) return;
+        if (reason.trim() === '') {
+            window.alert('Please give a reason.');
+            return;
+        }
+
+        router.post(`/free-months/${grant.uuid}/cancel`, { reason: reason.trim() }, { preserveScroll: true });
+    };
+
     return (
         <li className="flex flex-col gap-3 px-5 py-4 text-sm sm:flex-row sm:items-start sm:justify-between">
             <div className="flex flex-col gap-1">
@@ -105,6 +119,13 @@ function GrantRow({ grant }: { grant: FreeMonthGrantRow }) {
                     </Button>
                     <Button type="button" variant="ghost" onClick={() => decide('reject')}>
                         Reject
+                    </Button>
+                </div>
+            )}
+            {grant.can.cancel && (
+                <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button type="button" variant="ghost" onClick={cancel}>
+                        Cancel free months
                     </Button>
                 </div>
             )}

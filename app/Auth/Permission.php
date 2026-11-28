@@ -99,6 +99,11 @@ enum Permission: string
     case PaymentsOffers = 'payments.offers';
     /** Send a receipt to the customer (WhatsApp / email) and work the "To send" queue — no longer just payments.view (2026-11-02). */
     case PaymentsSendReceipt = 'payments.send_receipt';
+    /**
+     * The "Not paid yet" page: customers who have not paid this month's bill,
+     * live, before the next manuscript is generated (owner, 2026-11-28).
+     */
+    case PaymentsViewUnpaid = 'payments.view_unpaid';
 
     // ---- Manuscripts -------------------------------------------------
     case ManuscriptsView = 'manuscripts.view';
@@ -221,6 +226,11 @@ enum Permission: string
     case CompensationRequest = 'compensation.request';
     /** Approve or reject them, and set how many go through without approval. */
     case CompensationApprove = 'compensation.approve';
+    /**
+     * Cancel free months already given, to correct a mistake (2026-11-28):
+     * nothing is free from the current month on and the bill comes back.
+     */
+    case CompensationCancel = 'compensation.cancel';
     /**
      * Register a customer in the field, offline, with the installation (and
      * months paid upfront) money and field receipts (phase 3, D10). Only in

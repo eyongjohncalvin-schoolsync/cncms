@@ -564,6 +564,22 @@ export interface PreRunReviewSummary {
     total_exposure: string;
 }
 
+/** One row of the "Not paid yet" page (/payments/unpaid). */
+export interface UnpaidCustomer extends PreRunReviewCustomer {
+    account_code: string;
+    /** What that month's bill asked for (bill + arrears − credit); null when no bill was generated for it. */
+    amount_due: string | null;
+    /** Payments recorded but still waiting for verification ("pending" tab only). */
+    pending_amount: string | null;
+}
+
+export interface UnpaidSummary {
+    unpaid_count: number;
+    unpaid_total: string;
+    pending_count: number;
+    pending_total: string;
+}
+
 /** GET /manuscripts/pre-run-review's full JSON response shape. */
 export interface PreRunReviewResponse {
     period: string;
@@ -800,7 +816,7 @@ export interface FreeMonthGrantRow {
     rejection_reason: string | null;
     cancel_reason: string | null;
     created_at: string | null;
-    can: { decide: boolean };
+    can: { decide: boolean; cancel: boolean };
 }
 
 export interface CustomerFreeMonths {

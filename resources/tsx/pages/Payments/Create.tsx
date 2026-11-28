@@ -205,7 +205,8 @@ function SinglePaymentForm({
     const [search, setSearch] = useState('');
 
     const { data, setData, post, processing, errors } = useForm({
-        customer_uuid: replacing?.customer_uuid ?? '',
+        // ?customer=uuid (the "Not paid yet" list's "Record payment") picks the customer up front.
+        customer_uuid: replacing?.customer_uuid ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('customer') ?? '' : ''),
         amount: replacing ? String(Math.round(Number(replacing.amount))) : '',
         credit: '',
         frequency: (replacing?.frequency ?? 'monthly') as PaymentFrequency,

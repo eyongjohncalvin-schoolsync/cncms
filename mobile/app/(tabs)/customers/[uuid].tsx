@@ -365,6 +365,16 @@ export default function CustomerDetailScreen() {
                     />
                 ) : null}
 
+                {/* Free months — the list, and cancelling months given by mistake (online; owner, 2026-11-28). */}
+                {can('compensation.view') || can('compensation.cancel') ? (
+                    <Button
+                        title="Free months"
+                        variant="secondary"
+                        onPress={() => router.push(`/free-months/${uuid}`)}
+                        style={styles.arrearsButton}
+                    />
+                ) : null}
+
                 {canDisconnect ? (
                     <Button
                         title="Disconnect this customer"

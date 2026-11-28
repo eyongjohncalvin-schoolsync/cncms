@@ -22,7 +22,6 @@ use App\Models\Customer;
 use App\Models\CustomerCharge;
 use App\Models\CustomerSubscription;
 use App\Models\FieldInstallation;
-use App\Models\FreeMonthGrant;
 use App\Models\InstallationOffer;
 use App\Models\Payment;
 use App\Models\Service;
@@ -1039,35 +1038,11 @@ class CustomerController extends Controller
     private function shapeFreeMonths(Customer $customer): array
     {
         $user = request()->user();
-
-        $grants = FreeMonthGrant::query()
-            ->with(['service', 'requestedBy', 'decidedBy'])
-            ->where('customer_id', $customer->id)
-            ->latest('id')
-            ->get();
+        $grants = app(FreeMonthGrantService::class);
 
         return [
-            'grants' => $grants->map(fn (FreeMonthGrant $grant): array => [
-                'uuid' => $grant->uuid,
-                'group_uuid' => $grant->group_uuid,
-                'service' => $grant->service?->name ?? 'All services',
-                'months' => (int) $grant->months,
-                'reason' => $grant->reason,
-                'reason_label' => FreeMonthGrant::REASON_LABELS[$grant->reason] ?? $grant->reason,
-                'note' => $grant->note,
-                'status' => $grant->status,
-                'start_period' => $grant->start_period,
-                'end_period' => $grant->endPeriod(),
-                'requested_by_name' => $grant->requestedBy?->name,
-                'decided_by_name' => $grant->decidedBy?->name,
-                'rejection_reason' => $grant->rejection_reason,
-                'cancel_reason' => $grant->cancel_reason,
-                'created_at' => $grant->created_at?->toIso8601String(),
-                'can' => [
-                    'decide' => $user->can('approve', $grant),
-                ],
-            ])->values()->all(),
-            ...app(FreeMonthGrantService::class)->formOptions($customer, $user),
+            'grants' => $grants->rowsFor($customer, $user),
+            ...$grants->formOptions($customer, $user),
         ];
     }
 
