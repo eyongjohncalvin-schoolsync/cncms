@@ -1,8 +1,8 @@
 {{--
     "Classic Ledger" — formal, ruled two-column letterhead layout (closest
     to the old resources/views/pdf/bill.blade.php's structure), boxed
-    sections, an amount-in-words line, and a signature/tear-off stub for the
-    delivering collector to sign. A self-contained fragment (no
+    sections and an amount-in-words line (no signature lines — a bill is
+    not signed). A self-contained fragment (no
     <html>/<head>/<body>) so it can be @include()'d either standalone (see
     pdf/bills/show.blade.php, single-bill printing) or once per cell inside
     the bulk N-up grid (pdf/bills/_grid.blade.php) — every rule below is
@@ -114,23 +114,6 @@
         padding: 4px 6px;
         background: #f6f6f6;
         border: 1px solid #ccc;
-    }
-    .bill-classic .bc-stub {
-        margin-top: 10px;
-        border-top: 2px dashed #444;
-        padding-top: 6px;
-    }
-    .bill-classic table.bc-stub-grid {
-        width: 100%;
-    }
-    .bill-classic table.bc-stub-grid td {
-        font-size: 8.5px;
-        vertical-align: bottom;
-        padding-top: 14px;
-    }
-    .bill-classic table.bc-stub-grid td.bc-sig-line {
-        border-top: 1px solid #333;
-        width: 45%;
     }
     .bill-classic .bc-footer {
         font-size: 8px;
@@ -263,16 +246,6 @@
             </tr>
         @endif
     </table>
-
-    <div class="bc-stub">
-        <table class="bc-stub-grid">
-            <tr>
-                <td class="bc-sig-line">Collector's Signature</td>
-                <td style="width: 10%;"></td>
-                <td class="bc-sig-line">Customer's Signature</td>
-            </tr>
-        </table>
-    </div>
 
     @if ($company?->rccm_number || $company?->niu)
         <div class="bc-footer">
