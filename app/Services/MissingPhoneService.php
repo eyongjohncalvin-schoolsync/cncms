@@ -32,6 +32,8 @@ class MissingPhoneService
         $customers = Customer::query()
             ->with('zone:id,uuid,name')
             ->where('status', 'active')
+            // VIPs not billed get no bill, so no number is needed (owner, 2026-11-29).
+            ->billed()
             ->when($zoneIds !== null, fn ($query) => $query->whereIn('zone_id', (array) $zoneIds))
             ->get(['id', 'uuid', 'name', 'phone', 'location', 'zone_id', 'branch_id']);
 

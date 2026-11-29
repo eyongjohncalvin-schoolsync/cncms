@@ -124,6 +124,39 @@ class BillDeliveryTest extends TestCase
         $this->assertSame(['all' => 6, 'not_sent' => 5, 'no_whatsapp' => 3, 'sent' => 1], $split);
     }
 
+    public function test_bills_to_pay_counts_exactly_who_gets_a_bill(): void
+    {
+        $nothingDue = CustomerFactory::new()->active()->create(['zone_id' => $this->zone->id]);
+        ManuscriptFactory::new()->forPeriod($this->period)->create(['customer_id' => $nothingDue->id, 'total_bill' => 0]);
+        $disconnected = CustomerFactory::new()->create(['zone_id' => $this->zone->id, 'status' => 'disconnected']);
+        ManuscriptFactory::new()->forPeriod($this->period)->create(['customer_id' => $disconnected->id, 'total_bill' => 2500]);
+
+        $filters = ['period' => $this->period, 'zone_uuid' => $this->zone->uuid];
+        $summary = app(ManuscriptService::class)->summary($filters);
+
+        $this->assertSame(8, $summary['total_customers']);
+        $this->assertSame(6, $summary['bills_to_pay']);
+        $this->assertSame(0, $summary['vip_not_billed']);
+        $this->assertCount(6, app(ManuscriptService::class)->billRecipients($filters)['customers']);
+    }
+
+    public function test_vips_not_billed_are_never_counted_as_customers_or_bills(): void
+    {
+        $vip = CustomerFactory::new()->active()->create(['zone_id' => $this->zone->id, 'level' => Customer::LEVEL_VIP, 'vip_billed' => false]);
+        ManuscriptFactory::new()->forPeriod($this->period)->create(['customer_id' => $vip->id, 'total_bill' => 0]);
+        $billedVip = CustomerFactory::new()->active()->create(['zone_id' => $this->zone->id, 'level' => Customer::LEVEL_VIP, 'vip_billed' => true]);
+        ManuscriptFactory::new()->forPeriod($this->period)->create(['customer_id' => $billedVip->id, 'total_bill' => 2500]);
+
+        $filters = ['period' => $this->period, 'zone_uuid' => $this->zone->uuid];
+        $summary = app(ManuscriptService::class)->summary($filters);
+
+        // The six fixtures plus the VIP who is billed; the reserved VIP stands apart.
+        $this->assertSame(7, $summary['total_customers']);
+        $this->assertSame(7, $summary['bills_to_pay']);
+        $this->assertSame(1, $summary['vip_not_billed']);
+        $this->assertCount(7, app(ManuscriptService::class)->billRecipients($filters)['customers']);
+    }
+
     public function test_generating_not_sent_bills_queues_only_those_and_remembers_the_choice(): void
     {
         Bus::fake();

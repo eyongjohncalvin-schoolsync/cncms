@@ -53,6 +53,7 @@ class DashboardController extends Controller
             'stats' => [
                 'total_customers' => $see('customers.view') ? $counts['total_customers'] : 0,
                 'active_customers' => $see('customers.view') ? $counts['active_customers'] : 0,
+                'vip_not_billed_customers' => $see('customers.view') ? $area['vip_not_billed_customers'] : 0,
                 // Cached separately (short 15s TTL) via PaymentService since
                 // this figure changes far more often than the customer
                 // counts above (new payments, verify/reject actions).

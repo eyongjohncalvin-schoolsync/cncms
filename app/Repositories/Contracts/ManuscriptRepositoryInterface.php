@@ -37,7 +37,7 @@ interface ManuscriptRepositoryInterface
      * comment for the full reasoning.
      *
      * @param  array<string, mixed>  $filters  Same keys as paginate().
-     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string}
+     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, bills_to_pay: int, vip_not_billed: int}
      */
     public function aggregates(array $filters): array;
 

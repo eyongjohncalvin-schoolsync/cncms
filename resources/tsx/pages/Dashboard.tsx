@@ -50,6 +50,8 @@ interface DashboardProps {
     stats: {
         total_customers: number;
         active_customers: number;
+        /** Of the active customers, VIPs nobody bills — reserved, shown apart. */
+        vip_not_billed_customers?: number;
         pending_verifications: number;
         monthly_income: string;
         /** Verified installation fees this month — income, but kept apart from subscriptions. */
@@ -73,8 +75,10 @@ export default function Dashboard({ period, stats, cash_alerts, uncovered_zones,
     // only when the stats payload itself changes.
     const activePercentHint = useMemo(() => {
         const percent = stats.total_customers ? Math.round((stats.active_customers / stats.total_customers) * 100) : 0;
-        return `${percent}% of total`;
-    }, [stats.active_customers, stats.total_customers]);
+        const vips = stats.vip_not_billed_customers ?? 0;
+
+        return vips > 0 ? `${percent}% of total · incl. ${vips.toLocaleString()} VIP not billed` : `${percent}% of total`;
+    }, [stats.active_customers, stats.total_customers, stats.vip_not_billed_customers]);
 
     // Relocation and re-installation fees: one-off money like installation, never bill money.
     const oneOffOther = Number(stats.income_by_purpose?.relocation ?? 0) + Number(stats.income_by_purpose?.reinstallation ?? 0);

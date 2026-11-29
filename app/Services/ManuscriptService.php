@@ -67,7 +67,7 @@ class ManuscriptService
      * customer matching the filters regardless of status.
      *
      * @param  array<string, mixed>  $filters  Same keys as list().
-     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, collection_rate: float}
+     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, bills_to_pay: int, vip_not_billed: int, collection_rate: float}
      */
     public function summary(array $filters): array
     {
@@ -548,7 +548,7 @@ class ManuscriptService
      */
     private function summaryCacheKey(array $scopedFilters): string
     {
-        return 'manuscripts:summary:'.$scopedFilters['period'].':'.self::versions().':'.(TenantContext::currentBranchId() ?? 'all').':'
+        return 'manuscripts:summary:v2:'.$scopedFilters['period'].':'.self::versions().':'.(TenantContext::currentBranchId() ?? 'all').':'
             .md5(json_encode($scopedFilters));
     }
 
@@ -574,7 +574,7 @@ class ManuscriptService
      * total_collected/collection_rate below are active-customers-only.
      *
      * @param  array<string, mixed>  $scopedFilters  Already validated/resolved via scopedFilters().
-     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, collection_rate: float}
+     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, bills_to_pay: int, vip_not_billed: int, collection_rate: float}
      */
     private function summaryFor(array $scopedFilters): array
     {

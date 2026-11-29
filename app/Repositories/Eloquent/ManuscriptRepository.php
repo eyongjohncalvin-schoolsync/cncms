@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\Customer;
 use App\Models\Manuscript;
 use App\Models\Payment;
 use App\Repositories\Concerns\ScopesByBranch;
@@ -69,19 +70,30 @@ class ManuscriptRepository implements ManuscriptRepositoryInterface
      * currently filtered to.
      *
      * @param  array<string, mixed>  $filters  Same keys as paginate().
-     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string}
+     * @return array{total_customers: int, total_bill: string, total_arrears: string, total_credit: string, total_collected: string, bills_to_pay: int, vip_not_billed: int}
      */
     public function aggregates(array $filters): array
     {
+        // VIPs not billed are reserved, never counted as customers here
+        // (owner, 2026-11-29) — shown on their own line instead.
         $totalCustomers = (int) $this->scoped($filters)
+            ->whereHas('customer', fn (Builder $inner) => $inner->billed())
             ->selectRaw('count(distinct customer_id) as total_customers')
             ->value('total_customers');
+
+        $vipNotBilled = (int) $this->scoped($filters)
+            ->whereHas('customer', fn (Builder $inner) => $inner->where('level', Customer::LEVEL_VIP)->where('vip_billed', false))
+            ->selectRaw('count(distinct customer_id) as vip_not_billed')
+            ->value('vip_not_billed');
 
         $totals = $this->scoped($filters)
             ->whereHas('customer', fn (Builder $inner) => $inner->where('status', 'active'))
             ->selectRaw('coalesce(sum(total_bill), 0) as total_bill')
             ->selectRaw('coalesce(sum(total_arrears), 0) as total_arrears')
             ->selectRaw('coalesce(sum(credit), 0) as total_credit')
+            // Bills to pay (owner, 2026-11-29): active customers with something
+            // to pay — exactly who gets a bill (ManuscriptService::billRecipients()).
+            ->selectRaw('count(*) filter (where total_bill > 0) as bills_to_pay')
             ->first();
 
         return [
@@ -90,6 +102,8 @@ class ManuscriptRepository implements ManuscriptRepositoryInterface
             'total_arrears' => (string) $totals->total_arrears,
             'total_credit' => (string) $totals->total_credit,
             'total_collected' => $this->collectedForPeriod($filters),
+            'bills_to_pay' => (int) $totals->bills_to_pay,
+            'vip_not_billed' => $vipNotBilled,
         ];
     }
 

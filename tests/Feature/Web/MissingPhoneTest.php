@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Web;
 
+use App\Models\Customer;
 use App\Models\TenantUser;
 use App\Models\User;
 use Database\Factories\CustomerFactory;
@@ -46,6 +47,8 @@ class MissingPhoneTest extends TestCase
         $bad = CustomerFactory::new()->active()->create(['zone_id' => $zone->id, 'phone' => '6770']);
         $good = CustomerFactory::new()->active()->create(['zone_id' => $zone->id, 'phone' => '+237 677 44 06 70']);
         $disconnected = CustomerFactory::new()->create(['zone_id' => $zone->id, 'phone' => null, 'status' => 'disconnected']);
+        // A reserved VIP nobody bills needs no number (owner, 2026-11-29).
+        $vip = CustomerFactory::new()->active()->create(['zone_id' => $zone->id, 'phone' => null, 'level' => Customer::LEVEL_VIP, 'vip_billed' => false]);
 
         $this->actingAsRole('manager');
 
@@ -64,6 +67,7 @@ class MissingPhoneTest extends TestCase
         $this->assertSame('6770', $rows[$bad->uuid]['phone']);
         $this->assertFalse($rows->has($good->uuid));
         $this->assertFalse($rows->has($disconnected->uuid));
+        $this->assertFalse($rows->has($vip->uuid));
     }
 
     public function test_search_narrows_the_list(): void

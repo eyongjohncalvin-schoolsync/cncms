@@ -538,6 +538,10 @@ export interface ManuscriptSummary {
     total_arrears: string;
     total_credit: string;
     total_collected: string;
+    /** Active customers with something to pay this period — who gets a bill. */
+    bills_to_pay: number;
+    /** Reserved VIPs nobody bills — not in total_customers, shown apart. */
+    vip_not_billed: number;
     collection_rate: number;
 }
 

@@ -34,7 +34,7 @@ class AreaSummaryService
     ) {}
 
     /**
-     * @return array{period: string, arrears: string, owing_customers: int, frozen_arrears: string, active_customers: int, disconnected_customers: int, total_customers: int}
+     * @return array{period: string, arrears: string, owing_customers: int, frozen_arrears: string, active_customers: int, vip_not_billed_customers: int, disconnected_customers: int, total_customers: int}
      */
     public function forViewer(?string $period = null): array
     {
@@ -43,7 +43,7 @@ class AreaSummaryService
         $period ??= $this->billedPeriod($branchId);
 
         $key = sprintf(
-            'area-summary:%s:%s:%s:%s',
+            'area-summary:v2:%s:%s:%s:%s',
             CacheVersion::of(CacheVersion::CUSTOMERS, CacheVersion::MANUSCRIPTS, CacheVersion::PAYMENTS),
             $period,
             $branchId ?? 'all',
@@ -65,6 +65,8 @@ class AreaSummaryService
                 'owing_customers' => $breakdown['owing_customers'],
                 'frozen_arrears' => $breakdown['frozen_arrears'],
                 'active_customers' => $customers()->where('status', 'active')->count(),
+                // Of the active ones, the reserved VIPs nobody bills (owner, 2026-11-29).
+                'vip_not_billed_customers' => $customers()->where('status', 'active')->where('level', Customer::LEVEL_VIP)->where('vip_billed', false)->count(),
                 'disconnected_customers' => $customers()->whereIn('status', ['disconnected', 'suspended'])->count(),
                 'total_customers' => $customers()->count(),
             ];

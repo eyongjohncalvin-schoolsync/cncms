@@ -15,6 +15,7 @@ import {
     IconSearch,
     IconUsers,
     IconFileTypeZip,
+    IconFileInvoice,
     IconLayoutGrid,
     IconClock,
     IconCircleCheck,
@@ -306,6 +307,9 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
     const stats = useMemo(
         () => ({
             totalCustomers: summary.total_customers.toLocaleString(),
+            billsToPay: (summary.bills_to_pay ?? 0).toLocaleString(),
+            // Reserved VIPs nobody bills are not counted above (owner, 2026-11-29).
+            vipHint: summary.vip_not_billed ? `+${summary.vip_not_billed.toLocaleString()} VIP not billed` : undefined,
             totalBilled: formatCurrency(summary.total_bill),
             arrearsHint: `Arrears: ${formatCurrency(summary.total_arrears)}`,
             totalCollected: formatCurrency(summary.total_collected),
@@ -433,9 +437,25 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                 figure (arrears, collection rate) via StatCard's `hint` line
                 instead of a separate card, per the owner's call to shrink this
                 row rather than just re-lay it out. */}
-            <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="animate-fade-up" style={{ animationDelay: '0.05s' }}>
-                    <StatCard label="Total Customers" value={stats.totalCustomers} icon={<IconUsers size={20} stroke={1.75} />} tone="blue" />
+                    <StatCard
+                        label="Total Customers"
+                        value={stats.totalCustomers}
+                        hint={stats.vipHint}
+                        icon={<IconUsers size={20} stroke={1.75} />}
+                        tone="blue"
+                    />
+                </div>
+                {/* Owner, 2026-11-29: who actually gets a bill this period. */}
+                <div className="animate-fade-up" style={{ animationDelay: '0.075s' }}>
+                    <StatCard
+                        label="Bills to Pay"
+                        value={stats.billsToPay}
+                        hint="Active customers with something to pay"
+                        icon={<IconFileInvoice size={20} stroke={1.75} />}
+                        tone="yellow"
+                    />
                 </div>
                 <div className="animate-fade-up" style={{ animationDelay: '0.1s' }}>
                     <StatCard
