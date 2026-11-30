@@ -20,6 +20,7 @@ import {
     IconClock,
     IconCircleCheck,
     IconTrash,
+    IconFileDots,
 } from '@tabler/icons-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -37,6 +38,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Dropdown, DropdownItem, DropdownDivider } from '@/components/ui/Dropdown';
 import { ArrearsAdjustmentModal } from '@/components/customers/ArrearsAdjustmentModal';
 import { PreRunReviewPanel } from '@/components/manuscripts/PreRunReviewPanel';
+import { BlankBillsModal } from '@/components/manuscripts/BlankBillsModal';
 import { usePreRunReview } from '@/hooks/usePreRunReview';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { hasPermission } from '@/lib/permissions';
@@ -235,6 +237,8 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
     // Which bills to print (owner, 2026-11-28): send on WhatsApp first, print the rest.
     const [deliveryOpen, setDeliveryOpen] = useState(false);
     const [delivery, setDelivery] = useState<BillDeliveryOption>('not_sent');
+    // Blank bills for customers not yet in the system (owner, 2026-11-30).
+    const [blankBillsOpen, setBlankBillsOpen] = useState(false);
 
     function openGenerateBills() {
         setDeliveryOpen(true);
@@ -418,6 +422,16 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                                 >
                                     <IconReceipt2 size={16} stroke={1.75} />
                                     Generate Bills…
+                                </button>
+                            </MenuItem>
+                            <MenuItem>
+                                <button
+                                    type="button"
+                                    onClick={() => setBlankBillsOpen(true)}
+                                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors data-focus:bg-slate-100"
+                                >
+                                    <IconFileDots size={16} stroke={1.75} />
+                                    Blank Bills…
                                 </button>
                             </MenuItem>
                         </Dropdown>
@@ -805,6 +819,14 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
                     </div>
                 </div>
             </Modal>
+
+            <BlankBillsModal
+                open={blankBillsOpen}
+                onClose={() => setBlankBillsOpen(false)}
+                period={period}
+                zones={zones}
+                zoneUuid={filters.zone_uuid}
+            />
 
             <Modal open={confirmOpen} onClose={closeConfirm} title="Run Manuscript Calculation">
                 <div className="flex flex-col gap-3">

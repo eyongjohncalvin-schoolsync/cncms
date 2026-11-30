@@ -14,6 +14,10 @@
 @php
     $stripSize = ($strip_size ?? 'half') === 'third' ? 'third' : 'half';
     $fine = number_format((float) ($company?->reconnection_fine ?? 0), 2);
+    // Blank bill (App\Services\BlankBillService): customer and money lines
+    // are left empty for the agent's pen; only the standard price prints.
+    $blank = ! empty($is_blank);
+    $writeIn = '.................................';
 @endphp
 <style>
     .bill-strip {
@@ -51,6 +55,10 @@
     .bill-strip .bs-momo-value { color: #1e3a8a; font-weight: bold; }
     .bill-strip .bs-notice { color: #4b5563; }
     .bill-strip .bs-notice b { color: #c0392b; }
+    .bill-strip .bs-blank-flag { color: #7c2d12; font-weight: bold; }
+    .bill-strip .bs-write { color: #94a3b8; }
+    .bs-half table.bs-fields.bs-handwrite td { padding-top: 9px; padding-bottom: 9px; }
+    .bs-third table.bs-fields.bs-handwrite td { padding-top: 4px; padding-bottom: 4px; }
 
     /* 2 per A4 */
     .bs-half .bs-logo { max-height: 44px; max-width: 110px; }
@@ -141,14 +149,14 @@
             </tr>
         </table>
 
-        <table class="bs-fields">
+        <table class="bs-fields{{ $blank ? ' bs-handwrite' : '' }}">
             <tr>
                 <td class="bs-label" style="width: 19%;">Customer</td>
-                <td colspan="3"><b>{{ $customer->name }}</b></td>
+                <td colspan="3"><b>{{ $customer->name }}</b>@if ($blank)&nbsp;@endif</td>
             </tr>
             <tr>
-                <td class="bs-label">Account Code</td>
-                <td style="width: 31%;">{{ $account_code }}</td>
+                <td class="bs-label">{{ $blank ? 'Blank bill' : 'Account Code' }}</td>
+                <td style="width: 31%;">@if ($blank)<span class="bs-blank-flag">Filled in by hand</span>@else{{ $account_code }}@endif</td>
                 <td class="bs-label" style="width: 19%;">Tel</td>
                 <td>{{ $customer->phone }}</td>
             </tr>
@@ -163,15 +171,15 @@
         <table class="bs-money">
             <tr class="bs-shade">
                 <td>Previous Balance / Arrears</td>
-                <td class="bs-val">{{ number_format((float) $manuscript->total_arrears, 2) }} FCFA</td>
+                <td class="bs-val">@if ($blank)<span class="bs-write">{{ $writeIn }}</span> FCFA @else{{ number_format((float) $manuscript->total_arrears, 2) }} FCFA @endif</td>
             </tr>
             <tr>
                 <td>Net Monthly Bill</td>
-                <td class="bs-val">{{ number_format((float) $manuscript->bill, 2) }} FCFA</td>
+                <td class="bs-val">@if ($blank && $blank_price === null)<span class="bs-write">{{ $writeIn }}</span> FCFA @else{{ number_format((float) $manuscript->bill, 2) }} FCFA @endif</td>
             </tr>
             <tr class="bs-shade">
                 <td>Credit Balance</td>
-                <td class="bs-val">{{ number_format((float) $manuscript->credit, 2) }} FCFA</td>
+                <td class="bs-val">@if ($blank)<span class="bs-write">{{ $writeIn }}</span> FCFA @else{{ number_format((float) $manuscript->credit, 2) }} FCFA @endif</td>
             </tr>
             {{-- Installation fee / one-off charges still owed — their own
                  lines, never part of the total due
@@ -194,9 +202,11 @@
             <tr>
                 <td>
                     <div class="bs-total-label">TOTAL AMOUNT DUE</div>
-                    <div class="bs-total-words">{{ \App\Support\AmountInWords::convert($manuscript->total_bill) }}</div>
+                    @unless ($blank)
+                        <div class="bs-total-words">{{ \App\Support\AmountInWords::convert($manuscript->total_bill) }}</div>
+                    @endunless
                 </td>
-                <td class="bs-total-val">{{ number_format((float) $manuscript->total_bill, 2) }} <span>FCFA</span></td>
+                <td class="bs-total-val">@if ($blank)<span>....................</span> @else{{ number_format((float) $manuscript->total_bill, 2) }} @endif<span>FCFA</span></td>
             </tr>
         </table>
 
@@ -209,6 +219,9 @@
                     </td>
                 @endif
                 <td class="bs-notice">
+                    @if ($blank)
+                        <b>Payment is valid only with an official receipt.</b>
+                    @endif
                     Pay before the deadline to avoid disconnection. Reconnection requires payment of the
                     outstanding balance plus a <b>{{ $fine }} FCFA</b> reconnection fine.
                 </td>

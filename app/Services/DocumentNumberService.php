@@ -41,10 +41,30 @@ class DocumentNumberService
     /** Money sent between branches (branches v2): BT-2026-000001. */
     public const string BRANCH_TRANSFER = 'BT';
 
-    public const array SERIES = [self::RECEIPT_BLOCK, self::REMITTANCE, self::VOUCHER, self::DEPOSIT, self::TRANSFER, self::TECHNICIAN_FEE, self::BRANCH_TRANSFER];
+    /** Blank bills handed to agents for customers not yet in the system: BL-2026-000001. */
+    public const string BLANK_BILL = 'BL';
+
+    public const array SERIES = [self::RECEIPT_BLOCK, self::REMITTANCE, self::VOUCHER, self::DEPOSIT, self::TRANSFER, self::TECHNICIAN_FEE, self::BRANCH_TRANSFER, self::BLANK_BILL];
 
     public function next(string $series): string
     {
+        $range = $this->nextRange($series, 1);
+
+        return sprintf('%s-%04d-%06d', $series, $range['year'], $range['first']);
+    }
+
+    /**
+     * Reserves $count consecutive numbers in one locked step (blank bills
+     * print a run of serials at once).
+     *
+     * @return array{year: int, first: int, last: int}
+     */
+    public function nextRange(string $series, int $count): array
+    {
+        if ($count < 1) {
+            throw new InvalidArgumentException('At least one document number must be allocated.');
+        }
+
         if (! in_array($series, self::SERIES, true)) {
             throw new InvalidArgumentException("Unknown document series [{$series}].");
         }
@@ -64,13 +84,13 @@ class DocumentNumberService
         ]);
 
         $row = DB::table('document_counters')->where('series', $series)->where('year', $year)->lockForUpdate()->first();
-        $number = (int) ($row->next_number ?? 1);
+        $first = (int) ($row->next_number ?? 1);
 
         DB::table('document_counters')
             ->where('series', $series)
             ->where('year', $year)
-            ->update(['next_number' => $number + 1, 'updated_at' => now()]);
+            ->update(['next_number' => $first + $count, 'updated_at' => now()]);
 
-        return sprintf('%s-%04d-%06d', $series, $year, $number);
+        return ['year' => $year, 'first' => $first, 'last' => $first + $count - 1];
     }
 }

@@ -9,7 +9,15 @@
 
     Expects the same variables as classic.blade.php.
 --}}
+@php
+    // Blank bill (App\Services\BlankBillService): customer and money lines
+    // are left empty for the agent's pen; only the standard price prints.
+    $blank = ! empty($is_blank);
+    $writeIn = '....................';
+@endphp
 <style>
+    .bill-compact table.kc-fields.kc-handwrite td { padding: 4px 0; border-bottom: 1px dotted #999; }
+    .bill-compact .kc-write { color: #999; }
     .bill-compact {
         font-family: 'DejaVu Sans', sans-serif;
         font-size: 8.5px;
@@ -121,22 +129,33 @@
         </tr>
     </table>
 
-    <table class="kc-fields">
+    <table class="kc-fields{{ $blank ? ' kc-handwrite' : '' }}">
         <tr>
             <td class="kc-label">Bill No</td>
             <td>{{ $bill_number }}</td>
         </tr>
         <tr>
             <td class="kc-label">Customer</td>
-            <td>{{ $customer->name }}</td>
+            <td>{{ $customer->name }}@if ($blank)&nbsp;@endif</td>
         </tr>
-        <tr>
-            <td class="kc-label">Account</td>
-            <td>{{ $account_code }}</td>
-        </tr>
+        @if ($blank)
+            <tr>
+                <td class="kc-label">Tel</td>
+                <td>&nbsp;</td>
+            </tr>
+            <tr>
+                <td class="kc-label">Location</td>
+                <td>&nbsp;</td>
+            </tr>
+        @else
+            <tr>
+                <td class="kc-label">Account</td>
+                <td>{{ $account_code }}</td>
+            </tr>
+        @endif
         <tr>
             <td class="kc-label">Zone</td>
-            <td>{{ $customer->zone?->name }}</td>
+            <td>{{ $customer->zone?->name }}@if ($blank)&nbsp;@endif</td>
         </tr>
         @if (! empty($collector_name))
             <tr>
@@ -144,7 +163,7 @@
                 <td>{{ $collector_name }}</td>
             </tr>
         @endif
-        @if ($customer->phone)
+        @if (! $blank && $customer->phone)
             <tr>
                 <td class="kc-label">Tel</td>
                 <td>{{ $customer->phone }}</td>
@@ -159,15 +178,15 @@
     <table class="kc-money">
         <tr>
             <td class="kc-mlabel">Bill</td>
-            <td class="kc-mval">{{ number_format((float) $manuscript->bill, 2) }}</td>
+            <td class="kc-mval">@if ($blank && $blank_price === null)<span class="kc-write">{{ $writeIn }}</span>@else{{ number_format((float) $manuscript->bill, 2) }}@endif</td>
         </tr>
         <tr>
             <td class="kc-mlabel">Arrears</td>
-            <td class="kc-mval">{{ number_format((float) $manuscript->total_arrears, 2) }}</td>
+            <td class="kc-mval">@if ($blank)<span class="kc-write">{{ $writeIn }}</span>@else{{ number_format((float) $manuscript->total_arrears, 2) }}@endif</td>
         </tr>
         <tr>
             <td class="kc-mlabel">Credit</td>
-            <td class="kc-mval">-{{ number_format((float) $manuscript->credit, 2) }}</td>
+            <td class="kc-mval">@if ($blank)<span class="kc-write">{{ $writeIn }}</span>@else-{{ number_format((float) $manuscript->credit, 2) }}@endif</td>
         </tr>
     </table>
 
@@ -175,7 +194,7 @@
         <table class="kc-due-inner">
             <tr>
                 <td>TOTAL DUE</td>
-                <td class="kc-due-val">{{ number_format((float) $manuscript->total_bill, 2) }} FCFA</td>
+                <td class="kc-due-val">@if ($blank)............... FCFA @else{{ number_format((float) $manuscript->total_bill, 2) }} FCFA @endif</td>
             </tr>
         </table>
     </div>
@@ -200,6 +219,9 @@
     @endforeach
 
     <div class="kc-warning">
+        @if ($blank)
+            <b>Blank bill — valid only with an official receipt.</b>
+        @endif
         Reconnection fine: {{ number_format((float) ($company?->reconnection_fine ?? 0), 2) }} FCFA.
         MOMO: {{ $company?->momo_number }} ({{ $company?->momo_name }}).
         Support: {{ $company?->tech_number }}.

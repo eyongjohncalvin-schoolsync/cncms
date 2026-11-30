@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\BillBatchController;
+use App\Http\Controllers\BlankBillController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,3 +39,16 @@ Route::post('manuscripts/bills/batches/{billBatch}/cancel', [BillBatchController
 Route::delete('manuscripts/bills/batches/{billBatch}', [BillBatchController::class, 'destroy'])
     ->name('manuscripts.bills.destroy')
     ->middleware('throttle:exports');
+
+// Blank bills for customers not yet in the system (owner, 2026-11-30) —
+// App\Http\Controllers\BlankBillController. store renders the PDF inline
+// (no queue), so it carries the export throttle; {blankBillPrint} binds by uuid.
+Route::get('manuscripts/bills/blank', [BlankBillController::class, 'index'])
+    ->name('manuscripts.bills.blank.index');
+
+Route::post('manuscripts/bills/blank', [BlankBillController::class, 'store'])
+    ->name('manuscripts.bills.blank.store')
+    ->middleware('throttle:exports');
+
+Route::get('manuscripts/bills/blank/{blankBillPrint}', [BlankBillController::class, 'show'])
+    ->name('manuscripts.bills.blank.show');
