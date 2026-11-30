@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\TenantUser;
 use App\Models\User;
 use Database\Factories\AgentFactory;
+use Database\Factories\CompanyFactory;
 use Database\Factories\CustomerFactory;
 use Database\Factories\ManuscriptFactory;
 use Database\Factories\ZoneFactory;
@@ -205,6 +206,27 @@ class DisconnectionEligibilityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('customers.data', 1)
                 ->where('customers.data.0.uuid', $eligible->uuid));
+    }
+
+    public function test_eligibility_follows_the_companys_own_pay_before_day(): void
+    {
+        $this->actingAsRole('manager');
+        CompanyFactory::new()->current(['payment_deadline_day' => 10]);
+
+        $zone = ZoneFactory::new()->create();
+        $customer = $this->activeCustomerWithArrears($zone->id, '2500.00', '10000.00');
+
+        Carbon::setTestNow('2026-08-08 09:00:00'); // past the default 5th, before the 10th
+        $this->get("/disconnections?eligible=1&zone_uuid={$zone->uuid}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('customers.data', 0));
+
+        Carbon::setTestNow('2026-08-11 09:00:00');
+        $this->get("/disconnections?eligible=1&zone_uuid={$zone->uuid}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('customers.data', 1)
+                ->where('customers.data.0.uuid', $customer->uuid));
     }
 
     public function test_manager_can_filter_the_eligibility_board_by_zone(): void

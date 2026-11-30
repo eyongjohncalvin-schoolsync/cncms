@@ -121,7 +121,7 @@ class BlankBillService
                 'manuscript' => $manuscript,
                 'period' => $print->period,
                 'period_label' => $periodLabel,
-                'deadline' => "05 {$periodLabel}",
+                'deadline' => Company::paymentDeadlineLabel($print->period),
                 'account_code' => '',
                 'bill_number' => BlankBillPrint::serial($print->serial_year, $number),
                 'logo_data_uri' => $logoDataUri,

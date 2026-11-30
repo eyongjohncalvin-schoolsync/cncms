@@ -461,7 +461,7 @@ class ManuscriptService
             'manuscript' => $manuscript,
             'period' => $billPeriod,
             'period_label' => $periodLabel,
-            'deadline' => "05 {$periodLabel}",
+            'deadline' => Company::paymentDeadlineLabel($billPeriod),
             'account_code' => $this->accountCode($customer),
             'bill_number' => $this->billNumber($customer, $billPeriod),
             'logo_data_uri' => $logoDataUri,

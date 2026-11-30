@@ -10,13 +10,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-#[Fillable(['branch_id', 'name', 'location', 'head_office', 'email', 'phone', 'tech_number', 'momo_number', 'momo_name', 'reconnection_fine', 'arrears_second_approval_threshold', 'voucher_approval_limit', 'voucher_daily_limit', 'monthly_spending_cap', 'remittance_deadline_hours', 'advance_settlement_days', 'rccm_number', 'niu', 'default_locale', 'bill_template', 'bills_per_page', 'max_free_months', 'relocation_fee', 'reinstallation_fee', 'agent_customer_limit', 'compensation_months_without_approval', 'deposit_confirmations', 'bill_note_receipt', 'bill_note_momo', 'bill_note_custom', 'bill_color_primary', 'bill_color_accent', 'bill_watermark'])]
+#[Fillable(['branch_id', 'name', 'location', 'head_office', 'email', 'phone', 'tech_number', 'momo_number', 'momo_name', 'reconnection_fine', 'arrears_second_approval_threshold', 'voucher_approval_limit', 'voucher_daily_limit', 'monthly_spending_cap', 'remittance_deadline_hours', 'advance_settlement_days', 'rccm_number', 'niu', 'default_locale', 'bill_template', 'bills_per_page', 'max_free_months', 'relocation_fee', 'reinstallation_fee', 'agent_customer_limit', 'compensation_months_without_approval', 'deposit_confirmations', 'bill_note_receipt', 'bill_note_momo', 'bill_note_custom', 'bill_color_primary', 'bill_color_accent', 'bill_watermark', 'payment_deadline_day'])]
 #[RouteKey('uuid')]
 class Company extends Model implements HasMedia
 {
@@ -46,6 +47,27 @@ class Company extends Model implements HasMedia
     /** Longest custom bill message that still fits the 3-per-A4 card. */
     public const int BILL_NOTE_MAX = 90;
 
+    /** Bills are due on this day of the month until the company sets its own. */
+    public const int DEFAULT_PAYMENT_DEADLINE_DAY = 5;
+
+    /** The company's "pay before" day (1–28), headquarters' setting for every branch. */
+    public static function paymentDeadlineDay(): int
+    {
+        return (int) (self::cached()?->payment_deadline_day ?? self::DEFAULT_PAYMENT_DEADLINE_DAY);
+    }
+
+    /**
+     * The "pay before" date printed for a billing period, e.g. "05 December 2026".
+     *
+     * @param  string  $period  'Y-m'
+     */
+    public static function paymentDeadlineLabel(string $period): string
+    {
+        return Carbon::createFromFormat('!Y-m', $period)
+            ->day(self::paymentDeadlineDay())
+            ->format('d F Y');
+    }
+
     protected function casts(): array
     {
         return [
@@ -56,6 +78,7 @@ class Company extends Model implements HasMedia
             'monthly_spending_cap' => 'decimal:2',
             'remittance_deadline_hours' => 'integer',
             'advance_settlement_days' => 'integer',
+            'payment_deadline_day' => 'integer',
             'cash_controls_start_date' => 'date',
             'bills_per_page' => 'integer',
             'bill_note_receipt' => 'boolean',

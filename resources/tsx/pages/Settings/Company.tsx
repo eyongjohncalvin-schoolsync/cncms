@@ -46,6 +46,7 @@ const EMPTY_COMPANY: Company = {
     momo_number: null,
     momo_name: null,
     reconnection_fine: '2000',
+    payment_deadline_day: 5,
     arrears_second_approval_threshold: '20000',
     voucher_approval_limit: '50000',
     voucher_daily_limit: '100000',
@@ -354,6 +355,25 @@ export default function SettingsCompany({ company }: { company: Company | null }
                                                     />
                                                     <p className="mt-2 text-xs text-slate-500">
                                                         Applied when reconnecting disconnected customers
+                                                    </p>
+                                                </div>
+                                                <div className="md:col-span-2">
+                                                    <TextInput
+                                                        id="payment_deadline_day"
+                                                        name="payment_deadline_day"
+                                                        type="number"
+                                                        min="1"
+                                                        max="28"
+                                                        step="1"
+                                                        label="Pay Before (day of the month)"
+                                                        defaultValue={values.payment_deadline_day}
+                                                        error={errors.payment_deadline_day}
+                                                        required
+                                                        placeholder="5"
+                                                        className="rounded-xl px-4 py-3"
+                                                    />
+                                                    <p className="mt-2 text-xs text-slate-500">
+                                                        Printed on bills and in bill reminders (e.g. 5 = "Pay before 05 December"). After this day, customers over the arrears limit can be disconnected. 1–28.
                                                     </p>
                                                 </div>
                                                 <div className="md:col-span-2">

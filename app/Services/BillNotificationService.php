@@ -69,7 +69,7 @@ final class BillNotificationService
         // rolls forward when this runs on the 29th–31st (see the fuller note
         // in ManuscriptService::buildBillData()).
         $periodLabel = Carbon::createFromFormat('!Y-m', $manuscript->period)->format('F Y');
-        $deadline = '05 '.$periodLabel;
+        $deadline = Company::paymentDeadlineLabel($manuscript->period);
 
         // total_bill (bill + total_arrears - credit, clamped to 0 — see
         // App\Services\ManuscriptCalculator's doc comment) is "what the

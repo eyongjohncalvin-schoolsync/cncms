@@ -37,6 +37,7 @@ class SettingsCompanyController extends Controller
                 'momo_number' => $company->momo_number,
                 'momo_name' => $company->momo_name,
                 'reconnection_fine' => (string) $company->reconnection_fine,
+                'payment_deadline_day' => Company::paymentDeadlineDay(),
                 'arrears_second_approval_threshold' => (string) $company->arrears_second_approval_threshold,
                 'voucher_approval_limit' => $company->voucher_approval_limit !== null ? (string) $company->voucher_approval_limit : null,
                 'voucher_daily_limit' => $company->voucher_daily_limit !== null ? (string) $company->voucher_daily_limit : null,

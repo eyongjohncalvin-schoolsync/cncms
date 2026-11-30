@@ -7,6 +7,7 @@ namespace Tests\Feature\Web;
 use App\Models\Company;
 use App\Models\TenantUser;
 use App\Models\User;
+use App\Services\ManuscriptService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\Feature\Api\Concerns\InteractsWithTenantRoles;
 use Tests\TestCase;
@@ -104,6 +105,24 @@ class SettingsCompanyTest extends TestCase
         $this->get('/settings/company')->assertInertia(fn ($page) => $page->where('company.deposit_confirmations', 1));
 
         $this->patch('/settings/company', $this->fullPayload(['deposit_confirmations' => 3]))->assertSessionHasErrors('deposit_confirmations');
+    }
+
+    public function test_the_pay_before_day_is_set_here_and_printed_on_bills(): void
+    {
+        $this->actingAsRole('admin');
+
+        $this->get('/settings/company')->assertInertia(fn ($page) => $page->where('company.payment_deadline_day', 5));
+
+        $this->patch('/settings/company', $this->fullPayload(['payment_deadline_day' => 12]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('companies', ['payment_deadline_day' => 12]);
+        $this->get('/settings/company')->assertInertia(fn ($page) => $page->where('company.payment_deadline_day', 12));
+
+        Company::forgetCache();
+        $this->assertSame('12 December 2026', Company::paymentDeadlineLabel('2026-12'));
+        $this->assertStringStartsWith('12 ', app(ManuscriptService::class)->sampleBillData()['deadline']);
+
+        $this->patch('/settings/company', $this->fullPayload(['payment_deadline_day' => 29]))->assertSessionHasErrors('payment_deadline_day');
+        $this->patch('/settings/company', $this->fullPayload(['payment_deadline_day' => 0]))->assertSessionHasErrors('payment_deadline_day');
     }
 
     public function test_admin_can_edit_and_clear_the_technical_support_number(): void

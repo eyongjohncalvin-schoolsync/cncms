@@ -1001,6 +1001,8 @@ export interface Company {
     momo_number: string | null;
     momo_name: string | null;
     reconnection_fine: string;
+    /** Bills' "Pay before" day of the month (1–28); past it, customers over the arrears threshold can be disconnected. */
+    payment_deadline_day: number;
     /** Two-approver threshold for the Arrears Adjustment feature (App\Services\ArrearsAdjustmentService::requiresSecondApproval()). */
     arrears_second_approval_threshold: string;
     /** Cash controls (docs/plans/cash-controls.md): a voucher above this — or one taking the day's payouts above the daily limit — needs every investor's approval. Null = no limit. */

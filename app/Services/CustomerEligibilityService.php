@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Company;
 use App\Models\Customer;
 use App\Repositories\Contracts\CustomerRepositoryInterface;
 use Illuminate\Support\Carbon;
@@ -51,15 +52,6 @@ final class CustomerEligibilityService
      */
     public const THRESHOLD_MULTIPLIER = '3';
 
-    /**
-     * business-rules.md section 3: "Bill print deadline is the 5th of
-     * every month." Eligibility only triggers once the current calendar
-     * period is actually past that due date — not the moment the 3x
-     * threshold is crossed mid-cycle (e.g. by a manuscript:calculate run
-     * landing on the 1st).
-     */
-    private const PAYMENT_DEADLINE_DAY = 5;
-
     private const SCALE = 2;
 
     public function __construct(
@@ -86,9 +78,15 @@ final class CustomerEligibilityService
             ->values();
     }
 
+    /**
+     * Eligibility only triggers once the current period is past the
+     * company's "pay before" day (Settings → Company, default the 5th) —
+     * not the moment the 3x threshold is crossed mid-cycle (e.g. by a
+     * manuscript:calculate run landing on the 1st).
+     */
     private function isPastPaymentDeadline(Carbon $asOf): bool
     {
-        return $asOf->day > self::PAYMENT_DEADLINE_DAY;
+        return $asOf->day > Company::paymentDeadlineDay();
     }
 
     private function meetsThreshold(Customer $customer): bool
