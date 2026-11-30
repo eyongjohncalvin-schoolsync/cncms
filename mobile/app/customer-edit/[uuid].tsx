@@ -17,6 +17,7 @@ import { ServicesPicker } from '../../src/components/customers/ServicesPicker';
 import { ReceiptDeliveryFields } from '../../src/components/customers/ReceiptDeliveryFields';
 import { colors } from '../../src/theme/colors';
 import { fontSize, radius, spacing, touchTarget } from '../../src/theme/tokens';
+import { sanitizePhoneInput } from '../../src/utils/phoneInput';
 import type { CustomerDetailApi, CustomerServiceSelection, PreferredChannel, ServiceCatalogueApi } from '../../src/types/api';
 
 type Phase = 'loading' | 'offline' | 'error' | 'ready' | 'submitting';
@@ -348,7 +349,7 @@ export default function CustomerEditScreen() {
                     label="Phone"
                     value={phone}
                     onChangeText={(text) => {
-                        setPhone(text);
+                        setPhone(sanitizePhoneInput(text));
                         setErrors((prev) => ({ ...prev, phone: undefined }));
                     }}
                     error={errors.phone}

@@ -154,6 +154,43 @@ class CustomerTest extends TestCase
         $this->assertDatabaseMissing('customers', ['name' => 'NO PHONE DOE']);
     }
 
+    /**
+     * Owner, 2026-11-30: the phone field took letters.
+     */
+    public function test_a_phone_number_with_letters_is_refused(): void
+    {
+        $this->actingAsRole('manager');
+        $zone = ZoneFactory::new()->create();
+
+        foreach (['677abc456', 'six77123456', '677-123-456', '677+123'] as $phone) {
+            $this->post('/customers', ['zone_uuid' => $zone->uuid, 'name' => 'LETTERS DOE', 'phone' => $phone, 'bill' => 2500])
+                ->assertSessionHasErrors(['phone' => 'Type the phone number with digits only (spaces and a leading + are fine).']);
+        }
+
+        $this->assertDatabaseMissing('customers', ['name' => 'LETTERS DOE']);
+    }
+
+    public function test_spaces_and_a_leading_plus_are_accepted(): void
+    {
+        $this->actingAsRole('manager');
+        $zone = ZoneFactory::new()->create();
+
+        $this->post('/customers', ['zone_uuid' => $zone->uuid, 'name' => 'SPACED DOE', 'phone' => '+237 677 12 34 56', 'bill' => 2500, 'level' => 'normal', 'status' => 'active'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('customers', ['name' => 'SPACED DOE', 'phone' => '+237 677 12 34 56']);
+    }
+
+    public function test_editing_a_phone_number_to_letters_is_refused(): void
+    {
+        $this->actingAsRole('manager');
+        $customer = CustomerFactory::new()->create(['phone' => '677123456']);
+
+        $this->patch("/customers/{$customer->uuid}", ['phone' => '677 abc'])->assertSessionHasErrors(['phone']);
+
+        $this->assertSame('677123456', $customer->fresh()->phone);
+    }
+
     public function test_show_renders_customer_detail(): void
     {
         $this->actingAsRole('super');

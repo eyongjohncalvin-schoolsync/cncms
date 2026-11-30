@@ -24,6 +24,25 @@ namespace App\Support;
  */
 final class CameroonPhone
 {
+    /**
+     * What a customer's phone number may be typed as (owner, 2026-11-30:
+     * letters were accepted): digits and spaces, with an optional leading
+     * "+" — e.g. 677440670, 677 44 06 70, +237 677 44 06 70.
+     */
+    public const string INPUT_PATTERN = '/^\+?[0-9][0-9 ]*$/';
+
+    public const string INPUT_MESSAGE = 'Type the phone number with digits only (spaces and a leading + are fine).';
+
+    /**
+     * The validation rules for a customer phone field.
+     *
+     * @return list<string>
+     */
+    public static function rules(bool $required): array
+    {
+        return [$required ? 'required' : 'nullable', 'string', 'max:20', 'regex:'.self::INPUT_PATTERN];
+    }
+
     public static function forWhatsapp(?string $phone): ?string
     {
         if ($phone === null || trim($phone) === '') {

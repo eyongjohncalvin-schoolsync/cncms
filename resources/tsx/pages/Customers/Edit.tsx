@@ -21,6 +21,7 @@ import { ServicesPicker } from '@/components/customers/ServicesPicker';
 import { ReceiptDeliveryFields } from '@/components/customers/ReceiptDeliveryFields';
 import { VipBillingField } from '@/components/customers/VipBillingField';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { phoneInputProps, sanitizePhoneInput } from '@/lib/phoneInput';
 import type { Customer, CustomerLevel, CustomerServiceSelectionForm, CustomerStatus, ServiceCatalogueEntry, Zone, PreferredChannel } from '@/types';
 
 interface CustomersEditProps {
@@ -152,8 +153,9 @@ export default function CustomersEdit({ customer, zones, service_catalogue }: Cu
                                         id="phone"
                                         name="phone"
                                         label="Phone"
+                                        {...phoneInputProps}
                                         value={data.phone}
-                                        onChange={(e) => setData('phone', e.target.value)}
+                                        onChange={(e) => setData('phone', sanitizePhoneInput(e.target.value))}
                                         error={errors.phone}
                                         placeholder="+237 6XX XXX XXX"
                                         className="rounded-xl px-4 py-3"

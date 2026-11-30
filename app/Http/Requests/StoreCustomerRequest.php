@@ -8,6 +8,7 @@ use App\DataTransferObjects\InstallationData;
 use App\Http\Middleware\BlockDuringImpersonation;
 use App\Models\Customer;
 use App\Models\Payment;
+use App\Support\CameroonPhone;
 use App\Support\Impersonation;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
@@ -54,7 +55,7 @@ class StoreCustomerRequest extends FormRequest
             // someone else); an existing customer's balance through import
             // or opening balances.
             'others' => ['nullable', 'numeric', 'min:0', 'max:0'],
-            'phone' => ['required', 'string', 'max:20'],
+            'phone' => CameroonPhone::rules(required: true),
             'description' => ['nullable', 'string'],
             'email' => ['nullable', 'email:rfc', 'max:150'],
             'preferred_channel' => ['nullable', 'string', Rule::in(Customer::PREFERRED_CHANNELS)],
@@ -76,6 +77,7 @@ class StoreCustomerRequest extends FormRequest
     {
         return [
             'others.max' => 'A new customer starts owing nothing. Charge old debt from their page once registered — it needs approval.',
+            'phone.regex' => CameroonPhone::INPUT_MESSAGE,
         ];
     }
 

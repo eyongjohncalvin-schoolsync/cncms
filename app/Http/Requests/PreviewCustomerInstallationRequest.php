@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Customer;
+use App\Support\CameroonPhone;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -26,12 +27,20 @@ class PreviewCustomerInstallationRequest extends FormRequest
     {
         return [
             'name' => ['nullable', 'string', 'max:50'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'phone' => CameroonPhone::rules(required: false),
             'services' => ['nullable', 'array'],
             'services.*.service_uuid' => ['required', 'uuid'],
             'services.*.service_variant_uuid' => ['nullable', 'uuid'],
             'services.*.price' => ['required', 'numeric', 'gte:0', 'max:999999999.99', 'decimal:0,2'],
             ...StoreCustomerRequest::installationRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['phone.regex' => CameroonPhone::INPUT_MESSAGE];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Customer;
+use App\Support\CameroonPhone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -39,7 +40,7 @@ class UpdateCustomerRequest extends FormRequest
             'location' => ['sometimes', 'nullable', 'string', 'max:30'],
             'bill' => ['sometimes', 'required', 'numeric', 'gt:0', 'max:999999999.99', 'decimal:0,2'],
             'others' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'phone' => ['sometimes', ...CameroonPhone::rules(required: false)],
             'description' => ['sometimes', 'nullable', 'string'],
             'email' => ['sometimes', 'nullable', 'email:rfc', 'max:150'],
             'preferred_channel' => ['sometimes', 'nullable', 'string', Rule::in(Customer::PREFERRED_CHANNELS)],
@@ -51,5 +52,13 @@ class UpdateCustomerRequest extends FormRequest
             'services.*.service_variant_uuid' => ['nullable', 'uuid', 'exists:service_variants,uuid'],
             'services.*.price' => ['required_with:services', 'numeric', 'gte:0', 'max:999999999.99', 'decimal:0,2'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['phone.regex' => CameroonPhone::INPUT_MESSAGE];
     }
 }

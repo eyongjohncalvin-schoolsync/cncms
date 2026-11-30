@@ -20,6 +20,7 @@ import { getMyZoneUuids } from '../src/db/zones';
 import { issueFieldReceipt, type IssuedFieldReceipt } from '../src/fieldReceipts/receiptStock';
 import { formatReceiptCode, receiptCheckUrl } from '../src/utils/receiptCode';
 import { generateUuid } from '../src/utils/uuid';
+import { sanitizePhoneInput } from '../src/utils/phoneInput';
 import { fetchZones, type ZoneApi } from '../src/api/zones';
 import { fetchServiceCatalogue } from '../src/api/services';
 import { extractErrorMessage, isNetworkError } from '../src/api/client';
@@ -592,7 +593,7 @@ export default function CustomerCreateScreen() {
                     label="Phone"
                     value={phone}
                     onChangeText={(text) => {
-                        setPhone(text);
+                        setPhone(sanitizePhoneInput(text));
                         setErrors((prev) => ({ ...prev, phone: undefined }));
                     }}
                     error={errors.phone}

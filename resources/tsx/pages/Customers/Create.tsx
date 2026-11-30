@@ -10,6 +10,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ServicesPicker } from '@/components/customers/ServicesPicker';
 import { ReceiptDeliveryFields } from '@/components/customers/ReceiptDeliveryFields';
 import { VipBillingField } from '@/components/customers/VipBillingField';
+import { phoneInputProps, sanitizePhoneInput } from '@/lib/phoneInput';
 import {
     InstallationSection,
     initialInstallationValues,
@@ -145,8 +146,9 @@ export default function CustomersCreate({ zones, service_catalogue, installation
                                         id="phone"
                                         name="phone"
                                         label="Phone"
+                                        {...phoneInputProps}
                                         value={data.phone}
-                                        onChange={(e) => setData('phone', e.target.value)}
+                                        onChange={(e) => setData('phone', sanitizePhoneInput(e.target.value))}
                                         error={errors.phone}
                                         required
                                         placeholder="+237 6XX XXX XXX"

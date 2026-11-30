@@ -18,6 +18,7 @@ use App\Models\Scopes\BranchScope;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\Zone;
+use App\Support\CameroonPhone;
 use App\Support\Impersonation;
 use App\Support\TenantContext;
 use Illuminate\Support\Carbon;
@@ -239,6 +240,9 @@ class FieldInstallationService
 
             $this->customers->forgetShowCache($customer->uuid);
 
+            // Activated: "New customer to activate" stops asking (owner, 2026-11-30).
+            app(NotificationService::class)->resolveSource('field_installation', $locked->uuid);
+
             return $locked->fresh(['customer']);
         });
     }
@@ -317,6 +321,8 @@ class FieldInstallationService
             // still open on an archived customer is allowed.
             $this->customers->archive($customer, $actor->id, mb_substr("Field registration rejected: {$reason}", 0, 255), whileMoneyIsOpen: true);
 
+            app(NotificationService::class)->resolveSource('field_installation', $locked->uuid);
+
             return $locked->fresh(['customer']);
         });
     }
@@ -376,7 +382,7 @@ class FieldInstallationService
             'zone_uuid' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:50'],
             'location' => ['nullable', 'string', 'max:30'],
-            'phone' => ['required', 'string', 'max:20'],
+            'phone' => CameroonPhone::rules(required: true),
             'email' => ['nullable', 'email:rfc', 'max:150'],
             'preferred_channel' => ['nullable', 'string', Rule::in(Customer::PREFERRED_CHANNELS)],
             'level' => ['nullable', 'string', 'in:normal,Vip,Operator'],
@@ -396,6 +402,6 @@ class FieldInstallationService
             'upfront_receipt.receipt_number' => ['nullable', 'string', 'max:30'],
             'upfront_receipt.security_code' => ['nullable', 'string', 'max:12'],
             'upfront_receipt.receipt_issued_at' => ['nullable', 'string', 'max:40'],
-        ])->validate();
+        ], ['phone.regex' => CameroonPhone::INPUT_MESSAGE])->validate();
     }
 }
