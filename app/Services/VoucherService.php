@@ -277,6 +277,8 @@ class VoucherService
             }
 
             $locked->update(['status' => 'approved', 'approved_at' => now()]);
+            // Decided: the "approve this" alerts stop asking (owner, 2026-11-30).
+            $this->notifications->resolveSource('voucher', $locked->uuid);
             DB::afterCommit(fn () => $this->notifyApproved($locked));
 
             return 'approved';
@@ -300,6 +302,7 @@ class VoucherService
 
             VoucherApproval::query()->create(['voucher_id' => $locked->id, 'user_id' => $user->id, 'decision' => 'rejected', 'note' => $reason, 'decided_at' => now()]);
             $locked->update(['status' => 'rejected', 'rejected_by' => $user->id, 'rejection_reason' => $reason]);
+            $this->notifications->resolveSource('voucher', $locked->uuid);
 
             DB::afterCommit(fn () => $this->notifyRequester($locked, 'voucher.rejected', 'warning', 'Voucher rejected', "{$locked->number} was rejected by {$user->name}: {$reason}"));
 
@@ -401,6 +404,7 @@ class VoucherService
         }
 
         $voucher->update(['status' => 'cancelled']);
+        $this->notifications->resolveSource('voucher', $voucher->uuid);
 
         return $voucher;
     }
@@ -423,6 +427,9 @@ class VoucherService
         if ($outcome === 'escalated') {
             throw ValidationException::withMessages(['account' => "Paying {$voucher->number} now would take today's or this month's payouts over the limit — every stakeholder must approve it first, and they have been asked."]);
         }
+
+        // Paid: "ready to pay" stops asking (owner, 2026-11-30).
+        $this->notifications->resolveSource('voucher', $voucher->uuid);
 
         return $voucher->refresh();
     }
@@ -458,6 +465,8 @@ class VoucherService
 
             return false;
         }
+
+        $this->notifications->resolveSource('voucher', $voucher->uuid);
 
         return true;
     }

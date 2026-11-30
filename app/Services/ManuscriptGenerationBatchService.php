@@ -456,6 +456,9 @@ class ManuscriptGenerationBatchService
 
         $this->manuscripts->forgetSummaryCache($commandRun->period);
 
+        // Published: "ready for review" stops asking (owner, 2026-11-30).
+        $this->announce(fn () => app(NotificationService::class)->resolveSource('command_run', $commandRun->uuid));
+
         return $commandRun->fresh();
     }
 

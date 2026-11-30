@@ -272,6 +272,10 @@ class ArrearsAdjustmentService
                 }
             }
 
+            // Decided at this stage: its "to approve" alerts stop asking (owner,
+            // 2026-11-30). Before any notice about the outcome is sent.
+            $this->notifications->resolveSource('arrears_adjustment', $adjustment->uuid);
+
             if ($adjustment->status === 'pending' && $this->requiresSecondApproval($adjustment)) {
                 return $this->adjustments->update($adjustment, [
                     'approved_by' => $actor->id,
@@ -359,6 +363,7 @@ class ArrearsAdjustmentService
                 'rejection_reason' => $data->rejectionReason,
             ]);
 
+            $this->notifications->resolveSource('arrears_adjustment', $adjustment->uuid);
             $this->notifyRejected($adjustment);
 
             return $adjustment;

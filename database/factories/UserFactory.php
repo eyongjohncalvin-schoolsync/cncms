@@ -26,8 +26,11 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'username' => fake()->unique()->userName(),
-            'email' => fake()->unique()->safeEmail(),
+            // A random suffix: fake()->unique() only holds within one run, and
+            // users some tests commit stay in cncms_testing between runs —
+            // bare Faker names collided with them (flaky unique violations).
+            'username' => mb_substr(fake()->userName(), 0, 40).'_'.Str::lower(Str::random(6)),
+            'email' => Str::lower(Str::random(6)).'.'.fake()->unique()->safeEmail(),
             'status' => 'active',
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),

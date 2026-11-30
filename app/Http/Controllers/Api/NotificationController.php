@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use App\Models\NotificationRecipient;
 use App\Services\NotificationService;
+use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,6 +34,7 @@ class NotificationController extends Controller
 {
     public function __construct(
         private readonly NotificationService $notifications,
+        private readonly TenantContext $context,
     ) {}
 
     /**
@@ -47,6 +49,14 @@ class NotificationController extends Controller
         ]);
 
         return response()->json(['marked' => $this->notifications->markManyRead($validated['uuids'], $request->user())]);
+    }
+
+    /** POST /notifications/read-all — everything, not just what the phone holds. */
+    public function markAllRead(Request $request): JsonResponse
+    {
+        $this->notifications->markAllRead($request->user(), $this->context);
+
+        return response()->json(['ok' => true]);
     }
 
     public function acknowledge(Request $request, Notification $notification): JsonResponse

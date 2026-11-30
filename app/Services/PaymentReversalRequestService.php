@@ -86,6 +86,8 @@ class PaymentReversalRequestService
             'decision_note' => mb_substr($note, 0, 500),
         ]);
 
+        // Decided: "Reversal requested" stops asking (owner, 2026-11-30).
+        $this->resolveAlerts($request);
         $this->tellRequester($request, 'Reversal declined', "The office kept the payment: {$note}");
 
         return $request;
@@ -102,7 +104,17 @@ class PaymentReversalRequestService
 
         $request->update(['status' => PaymentReversalRequest::STATUS_DONE, 'decided_by' => $actor->id, 'decided_at' => now()]);
 
+        $this->notifications->resolveSource('payment', $payment->uuid);
         $this->tellRequester($request, 'Payment reversed', 'The office reversed the payment you asked about.');
+    }
+
+    private function resolveAlerts(PaymentReversalRequest $request): void
+    {
+        $paymentUuid = $request->payment()->value('uuid');
+
+        if ($paymentUuid !== null) {
+            $this->notifications->resolveSource('payment', (string) $paymentUuid);
+        }
     }
 
     private function tellRequester(PaymentReversalRequest $request, string $title, string $body): void

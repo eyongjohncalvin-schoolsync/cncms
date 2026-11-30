@@ -63,4 +63,16 @@ interface NotificationRepositoryInterface
      * App\Models\NotificationRecipient's class doc).
      */
     public function acknowledge(Notification $notification, int $userId): void;
+
+    /**
+     * Acknowledges (and reads) every emergency still on this user's banner.
+     * Returns how many.
+     */
+    public function acknowledgeAllEmergenciesForUser(int $userId, string $role, bool $isInvestor): int;
+
+    /**
+     * Stamps resolved_at on every not-yet-resolved notification about this
+     * source. Returns how many.
+     */
+    public function resolveSource(string $sourceType, string $sourceUuid): int;
 }

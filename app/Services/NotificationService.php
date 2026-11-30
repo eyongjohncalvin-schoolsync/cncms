@@ -269,6 +269,43 @@ class NotificationService
     }
 
     /**
+     * "Acknowledge all" on the emergency banner (owner, 2026-11-30).
+     */
+    public function acknowledgeAllEmergencies(User $user, TenantContext $context): int
+    {
+        $count = $this->notifications->acknowledgeAllEmergenciesForUser($user->id, $context->role, (bool) $context->tenantUser->is_investor);
+
+        if ($count > 0) {
+            $this->bumpFeedVersion();
+        }
+
+        return $count;
+    }
+
+    /**
+     * The thing these notifications are about was dealt with — a voucher
+     * decided, a complaint resolved, a run published — so they stop asking
+     * anyone for anything: read and acknowledged for everyone, gone from the
+     * badge, the banner and the phone (owner, 2026-11-30: "very noisy").
+     * Call it BEFORE sending any notice about the outcome, so the outcome
+     * notice itself stays unread.
+     */
+    public function resolveSource(string $sourceType, ?string $sourceUuid): int
+    {
+        if ($sourceUuid === null || $sourceUuid === '') {
+            return 0;
+        }
+
+        $count = $this->notifications->resolveSource($sourceType, $sourceUuid);
+
+        if ($count > 0) {
+            $this->bumpFeedVersion();
+        }
+
+        return $count;
+    }
+
+    /**
      * Current per-tenant feed cache version (0 when never bumped).
      */
     private function feedVersion(): int

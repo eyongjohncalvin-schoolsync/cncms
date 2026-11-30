@@ -14,6 +14,7 @@ use App\Models\ScheduledTask;
 use App\Services\ManuscriptGenerationBatchService;
 use App\Services\ManuscriptRunLockService;
 use App\Services\ManuscriptService;
+use App\Services\NotificationService;
 use App\Support\CacheVersion;
 use App\Support\ResolvesCommandRunBatchProgress;
 use Illuminate\Http\RedirectResponse;
@@ -238,6 +239,7 @@ class SettingsCommandRunController extends Controller
                 'cancel_reason' => 'Manually cancelled from Settings > Command Runs — stuck at queued.',
             ],
         ]);
+        app(NotificationService::class)->resolveSource('command_run', $run->uuid);
 
         return redirect()->route('settings.command-runs.index')->with('success', "Manuscript period {$run->period}'s stuck run was cancelled — that period is free to run again.");
     }
@@ -305,6 +307,8 @@ class SettingsCommandRunController extends Controller
         });
 
         $this->manuscripts->forgetSummaryCache($run->period);
+        // Discarded: "ready for review" stops asking (owner, 2026-11-30).
+        app(NotificationService::class)->resolveSource('command_run', $run->uuid);
 
         return redirect()->route('settings.command-runs.index')->with('success', "Manuscript period {$run->period}'s run was deleted/rolled back — its manuscript rows were removed. Re-run the calculation to recompute this period.");
     }

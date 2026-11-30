@@ -244,6 +244,8 @@ class RemittanceService
             return $locked;
         });
 
+        // Received: "Cash handover to receive" stops asking (owner, 2026-11-30).
+        $this->notifications->resolveSource('remittance', $remittance->uuid);
         $this->notifyReceived($remittance);
 
         return $remittance;

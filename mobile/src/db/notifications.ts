@@ -86,6 +86,39 @@ export async function upsertNotifications(items: SyncPullNotificationItem[]): Pr
     });
 }
 
+/**
+ * After a pull: every notification this phone holds that the server no
+ * longer lists (it sends only the newest 20 plus open emergencies) is past
+ * — mark it read and acknowledged here, without telling the server, and
+ * forget anything older than 60 days. Otherwise an old unread row stayed on
+ * the badge, and an old emergency re-opened the full-screen alert, at every
+ * sign-in (owner, 2026-11-30). A row waiting to be sent (read_pending /
+ * ack_pending) is left for SyncManager to deliver first.
+ */
+export async function settleNotificationsOutsideFeed(feedUuids: string[]): Promise<void> {
+    const db = await getDatabase();
+    const now = nowIso();
+    const keep = feedUuids.length > 0 ? `AND uuid NOT IN (${feedUuids.map(() => '?').join(', ')})` : '';
+
+    await db.withTransactionAsync(async () => {
+        await db.runAsync(
+            `UPDATE notifications SET read_at = COALESCE(read_at, ?), acknowledged_at = COALESCE(acknowledged_at, ?)
+             WHERE (read_at IS NULL OR acknowledged_at IS NULL) AND read_pending = 0 AND ack_pending = 0 ${keep}`,
+            [now, now, ...feedUuids],
+        );
+        await db.runAsync(`DELETE FROM notifications WHERE created_at < ? AND read_pending = 0 AND ack_pending = 0`, [
+            new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+        ]);
+    });
+}
+
+/** "Mark all read" on this phone — the server is told separately (markAllNotificationsRead). */
+export async function markAllReadLocally(): Promise<void> {
+    const db = await getDatabase();
+
+    await db.runAsync(`UPDATE notifications SET read_at = ? WHERE read_at IS NULL`, [nowIso()]);
+}
+
 export async function getRecentNotifications(limit = 20): Promise<LocalNotification[]> {
     const db = await getDatabase();
 

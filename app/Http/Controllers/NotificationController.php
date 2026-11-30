@@ -46,6 +46,18 @@ class NotificationController extends Controller
         return back();
     }
 
+    /**
+     * "Acknowledge all" on the emergency banner (owner, 2026-11-30).
+     */
+    public function acknowledgeAll(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Notification::class);
+
+        $this->notifications->acknowledgeAllEmergencies($request->user(), $this->context);
+
+        return back();
+    }
+
     public function acknowledge(Request $request, Notification $notification): RedirectResponse
     {
         $this->authorize('acknowledge', $notification);

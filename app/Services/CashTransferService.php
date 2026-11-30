@@ -134,8 +134,19 @@ class CashTransferService
                 'decision_note' => $note,
             ]);
 
-            return $locked;
+            return $this->settled($locked);
         });
+    }
+
+    /**
+     * Decided: the "count it and accept it" / "check it against the bank"
+     * alerts stop asking (owner, 2026-11-30).
+     */
+    private function settled(CashTransfer $transfer): CashTransfer
+    {
+        app(NotificationService::class)->resolveSource('cash_transfer', $transfer->uuid);
+
+        return $transfer;
     }
 
     public function refuseHandover(CashTransfer $transfer, string $reason, User $actor): CashTransfer
@@ -252,6 +263,8 @@ class CashTransferService
                     'decided_by' => $actor->id,
                     'decided_at' => now(),
                 ]);
+
+                $this->settled($locked);
             }
 
             return $locked;
@@ -291,7 +304,7 @@ class CashTransferService
                 'decision_note' => $reason,
             ]);
 
-            return $locked;
+            return $this->settled($locked);
         });
     }
 
@@ -345,7 +358,7 @@ class CashTransferService
                 'decision_note' => $decisionNote,
             ]);
 
-            return $locked;
+            return $this->settled($locked);
         });
     }
 

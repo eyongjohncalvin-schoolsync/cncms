@@ -13,4 +13,6 @@ use Illuminate\Support\Facades\Route;
 // calls — see mobile/src/api/sync.ts's acknowledgeNotification().
 // The phone marks what it showed as read (2026-11-02).
 Route::post('notifications/read', [NotificationController::class, 'markRead']);
+// "Mark all read" on the phone (owner, 2026-11-30).
+Route::post('notifications/read-all', [NotificationController::class, 'markAllRead']);
 Route::post('notifications/{notification}/acknowledge', [NotificationController::class, 'acknowledge']);

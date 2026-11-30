@@ -37,8 +37,11 @@ class NotificationResource extends JsonResource
             'source_type' => $this->source_type,
             'source_uuid' => $this->source_uuid,
             'created_at' => $this->created_at?->toIso8601String(),
-            'read_at' => $this->parseNullableTimestamp($this->recipient_read_at ?? null),
-            'acknowledged_at' => $this->parseNullableTimestamp($this->recipient_acknowledged_at ?? null),
+            // A notification whose cause was dealt with counts as read and
+            // acknowledged for everyone (owner, 2026-11-30) — so the phone,
+            // which only sees these two fields, clears it too.
+            'read_at' => $this->parseNullableTimestamp($this->recipient_read_at ?? $this->resolved_at ?? null),
+            'acknowledged_at' => $this->parseNullableTimestamp($this->recipient_acknowledged_at ?? $this->resolved_at ?? null),
         ];
     }
 

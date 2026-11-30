@@ -39,6 +39,7 @@ import {
     markAckConfirmed,
     markAckPending,
     markReadConfirmed,
+    settleNotificationsOutsideFeed,
     upsertNotifications,
 } from '../db/notifications';
 import { refreshNotificationsState } from '../notifications/notificationStore';
@@ -562,6 +563,10 @@ class SyncManagerImpl {
             notificationsByUuid.set(item.uuid, item);
         }
         await upsertNotifications(Array.from(notificationsByUuid.values()));
+        // The server only sends the newest few: anything older this phone
+        // still holds as unread would otherwise stay on the badge forever,
+        // whatever was read on the web or resolved since (owner, 2026-11-30).
+        await settleNotificationsOutsideFeed(Array.from(notificationsByUuid.keys()));
 
         await setLastSyncAt(response.synced_at);
 

@@ -38,8 +38,25 @@ export function EmergencyBanner({ notifications }: EmergencyBannerProps) {
         router.post(`/notifications/${uuid}/acknowledge`, {}, { preserveScroll: true, preserveState: true });
     }
 
+    // Several at once (owner, 2026-11-30: the banner kept coming back).
+    function acknowledgeAll() {
+        router.post('/notifications/acknowledge-all', {}, { preserveScroll: true, preserveState: true });
+    }
+
     return (
         <div className="space-y-2 border-b border-red-800 bg-red-700 px-4 py-3 md:px-6">
+            {notifications.length > 1 && (
+                <div className="flex items-center justify-between gap-2 text-white">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-red-100">{notifications.length} emergencies</p>
+                    <button
+                        type="button"
+                        onClick={acknowledgeAll}
+                        className="rounded-md border border-white/60 px-3 py-1 text-xs font-semibold text-white hover:bg-white/10"
+                    >
+                        Acknowledge all
+                    </button>
+                </div>
+            )}
             {notifications.map((notification) => (
                 <div key={notification.uuid} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-2 text-white">

@@ -39,6 +39,7 @@ class ComplaintService
         private readonly CustomerRepositoryInterface $customers,
         private readonly ComplaintEscalationService $escalations,
         private readonly ActionAlertService $actionAlerts,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -182,6 +183,10 @@ class ComplaintService
             'resolution_notes' => $data->resolutionNotes,
         ]);
 
+        // Every alert about it — the 48-hour emergencies included — stops
+        // asking, before the "resolved" notice goes out (owner, 2026-11-30).
+        $this->notifications->resolveSource('complaint', $resolved->uuid);
+
         // De-escalation notice (references/complaint-desk.md section 3) —
         // sent AFTER the resolve write commits, addressed only to whatever
         // audiences complaint_escalations actually shows were notified for
@@ -281,7 +286,12 @@ class ComplaintService
             throw ValidationException::withMessages(['duplicate_of_uuid' => ['A complaint cannot be marked a duplicate of itself.']]);
         }
 
-        return $this->complaints->update($complaint, ['duplicate_of_id' => $original->id]);
+        $linked = $this->complaints->update($complaint, ['duplicate_of_id' => $original->id]);
+
+        // A duplicate rides on the original: its own alerts stop asking.
+        $this->notifications->resolveSource('complaint', $linked->uuid);
+
+        return $linked;
     }
 
     /**

@@ -13,6 +13,9 @@ use Illuminate\Support\Collection;
 
 class NotificationRepository implements NotificationRepositoryInterface
 {
+    /** Days an unacknowledged emergency keeps its banner. */
+    public const int EMERGENCY_DAYS = 7;
+
     public function create(array $attributes): Notification
     {
         return Notification::query()->create($attributes);
@@ -40,22 +43,58 @@ class NotificationRepository implements NotificationRepositoryInterface
 
     public function unreadCountForUser(int $userId, string $role, bool $isInvestor): int
     {
-        // Unread = no read stamp for this person (an acknowledge-only row is still unread).
+        // Unread = no read stamp for this person (an acknowledge-only row is
+        // still unread), and its cause not yet dealt with (resolved_at).
         return $this->audienceScope(Notification::query(), $userId, $role, $isInvestor)
+            ->whereNull('resolved_at')
             ->whereDoesntHave('recipients', fn (Builder $q) => $q->where('user_id', $userId)->whereNotNull('read_at'))
             ->count();
     }
 
     public function unacknowledgedEmergenciesForUser(int $userId, string $role, bool $isInvestor): Collection
     {
-        return $this->audienceScope(Notification::query(), $userId, $role, $isInvestor)
-            ->where('severity', 'emergency')
+        return $this->emergencyScope($userId, $role, $isInvestor)
             ->where(function (Builder $query) use ($userId) {
                 $query->whereDoesntHave('recipients', fn (Builder $q) => $q->where('user_id', $userId))
                     ->orWhereHas('recipients', fn (Builder $q) => $q->where('user_id', $userId)->whereNull('acknowledged_at'));
             })
             ->orderByDesc('created_at')
             ->get();
+    }
+
+    public function acknowledgeAllEmergenciesForUser(int $userId, string $role, bool $isInvestor): int
+    {
+        $acknowledged = 0;
+
+        foreach ($this->unacknowledgedEmergenciesForUser($userId, $role, $isInvestor) as $notification) {
+            $this->acknowledge($notification, $userId);
+            $this->markRead($notification, $userId);
+            $acknowledged++;
+        }
+
+        return $acknowledged;
+    }
+
+    /**
+     * Emergencies that still demand attention: not dealt with, and recent —
+     * an emergency nobody acknowledged a week later has stopped being one
+     * (owner, 2026-11-30: old banners kept coming back at every sign-in).
+     */
+    private function emergencyScope(int $userId, string $role, bool $isInvestor): Builder
+    {
+        return $this->audienceScope(Notification::query(), $userId, $role, $isInvestor)
+            ->where('severity', 'emergency')
+            ->whereNull('resolved_at')
+            ->where('created_at', '>=', now()->subDays(self::EMERGENCY_DAYS));
+    }
+
+    public function resolveSource(string $sourceType, string $sourceUuid): int
+    {
+        return Notification::query()
+            ->where('source_type', $sourceType)
+            ->where('source_uuid', $sourceUuid)
+            ->whereNull('resolved_at')
+            ->update(['resolved_at' => now()]);
     }
 
     public function markRead(Notification $notification, int $userId): void

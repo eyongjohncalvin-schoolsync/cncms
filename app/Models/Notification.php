@@ -35,6 +35,9 @@ class Notification extends Model
     {
         return [
             'created_at' => 'datetime',
+            // Its cause was dealt with — read and acknowledged for everyone
+            // (NotificationService::resolveSource()).
+            'resolved_at' => 'datetime',
         ];
     }
 

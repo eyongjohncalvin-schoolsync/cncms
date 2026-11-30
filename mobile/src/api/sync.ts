@@ -96,6 +96,11 @@ export async function acknowledgeNotification(uuid: string): Promise<Acknowledge
     return data;
 }
 
+/** POST /api/v1/notifications/read-all — everything, on the web too (owner, 2026-11-30). */
+export async function markAllNotificationsRead(): Promise<void> {
+    await apiClient.post('/notifications/read-all');
+}
+
 /** POST /api/v1/notifications/read — those the Notifications screen showed. */
 export async function markNotificationsRead(uuids: string[]): Promise<void> {
     await apiClient.post('/notifications/read', { uuids });
