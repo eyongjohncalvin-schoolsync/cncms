@@ -10,6 +10,7 @@ use App\Services\AreaSummaryService;
 use App\Services\ArrearsAdjustmentService;
 use App\Services\CashAlertService;
 use App\Services\FieldInstallationService;
+use App\Services\ManuscriptRunAlertService;
 use App\Services\ManuscriptService;
 use App\Services\PaymentService;
 use App\Services\ResourcesDashboardService;
@@ -50,6 +51,8 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'period' => $period,
+            // Manuscript runs waiting for someone (owner, 2026-11-30).
+            'waitingRuns' => app(ManuscriptRunAlertService::class)->waiting(app(TenantContext::class)),
             'stats' => [
                 'total_customers' => $see('customers.view') ? $counts['total_customers'] : 0,
                 'active_customers' => $see('customers.view') ? $counts['active_customers'] : 0,

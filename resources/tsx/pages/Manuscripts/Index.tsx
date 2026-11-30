@@ -39,11 +39,12 @@ import { Dropdown, DropdownItem, DropdownDivider } from '@/components/ui/Dropdow
 import { ArrearsAdjustmentModal } from '@/components/customers/ArrearsAdjustmentModal';
 import { PreRunReviewPanel } from '@/components/manuscripts/PreRunReviewPanel';
 import { BlankBillsModal } from '@/components/manuscripts/BlankBillsModal';
+import { WaitingRunsBanner } from '@/components/manuscripts/WaitingRunsBanner';
 import { usePreRunReview } from '@/hooks/usePreRunReview';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { hasPermission } from '@/lib/permissions';
 import { prepaidCoverageLabel } from '@/lib/prepaidCoverageLabel';
-import type { BillBatch, Manuscript, ManuscriptSummary, PageProps, PaginatedResponse, Zone } from '@/types';
+import type { BillBatch, Manuscript, ManuscriptSummary, PageProps, PaginatedResponse, WaitingManuscriptRun, Zone } from '@/types';
 
 interface ManuscriptFilters {
     period?: string;
@@ -63,6 +64,8 @@ interface ManuscriptsIndexProps {
     uncoveredZones?: number;
     /** How many bills each "Which bills" choice would print — loaded when the dialog opens. */
     billDelivery?: BillDeliverySplit;
+    /** Runs still computing or waiting for review (owner, 2026-11-30). */
+    waitingRuns?: WaitingManuscriptRun[];
 }
 
 type BillDeliveryOption = 'all' | 'not_sent' | 'no_whatsapp';
@@ -111,7 +114,17 @@ function upcomingPeriod(): string {
     return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export default function ManuscriptsIndex({ period, filters, manuscripts, summary, zones, billBatches, uncoveredZones = 0, billDelivery }: ManuscriptsIndexProps) {
+export default function ManuscriptsIndex({
+    period,
+    filters,
+    manuscripts,
+    summary,
+    zones,
+    billBatches,
+    uncoveredZones = 0,
+    billDelivery,
+    waitingRuns = [],
+}: ManuscriptsIndexProps) {
     const { auth } = usePage<PageProps>().props;
     // RBAC v2 Wave 4: display affordances from the shared permission matrix
     // (auth.user.permissions), each mirroring the matching ManuscriptPolicy
@@ -350,6 +363,12 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
     return (
         <AppLayout title="Manuscripts">
             <Head title="Manuscripts" />
+
+            {waitingRuns.length > 0 && (
+                <div className="mb-6">
+                    <WaitingRunsBanner runs={waitingRuns} />
+                </div>
+            )}
 
             <div className="animate-fade-up mb-6 flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -830,6 +849,9 @@ export default function ManuscriptsIndex({ period, filters, manuscripts, summary
 
             <Modal open={confirmOpen} onClose={closeConfirm} title="Run Manuscript Calculation">
                 <div className="flex flex-col gap-3">
+                    {/* A run for this month already waiting blocks a new one — say so before the click (owner, 2026-11-30). */}
+                    {preRunReview.data?.waiting_run && <WaitingRunsBanner runs={[preRunReview.data.waiting_run]} />}
+
                     <PreRunReviewPanel
                         period={calculateForm.data.period}
                         loading={preRunReview.loading}

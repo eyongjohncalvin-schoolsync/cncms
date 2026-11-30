@@ -606,8 +606,22 @@ export interface UnpaidSummary {
 /** GET /manuscripts/pre-run-review's full JSON response shape. */
 export interface PreRunReviewResponse {
     period: string;
+    /** Active customers the run bills (unbilled VIPs left out). */
+    will_bill?: number;
+    /** A run for this period still computing or waiting for review — it blocks a new one. */
+    waiting_run?: WaitingManuscriptRun | null;
     summary: PreRunReviewSummary;
     customers: PreRunReviewCustomer[];
+}
+
+/** A manuscript run nobody has finished (App\Services\ManuscriptRunAlertService::waiting()). */
+export interface WaitingManuscriptRun {
+    uuid: string;
+    period: string;
+    period_label: string;
+    status: 'queued' | 'pending_review';
+    trigger: string;
+    since: string;
 }
 
 export interface CustomerManuscriptSummary {

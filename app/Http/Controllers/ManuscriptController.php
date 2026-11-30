@@ -14,11 +14,13 @@ use App\Models\Message;
 use App\Services\BillNotificationService;
 use App\Services\ManuscriptGenerationBatchService;
 use App\Services\ManuscriptPreRunReviewService;
+use App\Services\ManuscriptRunAlertService;
 use App\Services\ManuscriptService;
 use App\Services\SendQueueService;
 use App\Services\ZoneCoverageService;
 use App\Services\ZoneService;
 use App\Support\ResolvesCommandRunBatchProgress;
+use App\Support\TenantContext;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +79,8 @@ class ManuscriptController extends Controller
             // Which bills to print — the counts behind each choice, loaded
             // only when the Generate Bills dialog opens (owner, 2026-11-28).
             'billDelivery' => Inertia::optional(fn (): array => $this->manuscripts->billDeliverySplit($filters)),
+            // Manuscript runs waiting for someone (owner, 2026-11-30).
+            'waitingRuns' => app(ManuscriptRunAlertService::class)->waiting(app(TenantContext::class)),
         ]);
     }
 
@@ -434,8 +438,21 @@ class ManuscriptController extends Controller
         $zoneUuid = $request->string('zone_uuid')->toString() ?: null;
         $zoneId = $zoneUuid !== null ? $this->zones->findOrFail($zoneUuid)->id : null;
 
+        // Owner, 2026-11-30: the flagged count alone read like the customer
+        // total. Say how many the run bills, and whether a run for the
+        // period is already waiting (it blocks a new one).
+        $willBill = Customer::query()
+            ->where('status', 'active')
+            ->billed()
+            ->when($zoneId !== null, fn ($query) => $query->where('zone_id', $zoneId))
+            ->count();
+
+        $waitingRun = collect(app(ManuscriptRunAlertService::class)->waiting(app(TenantContext::class)))->firstWhere('period', $period);
+
         return response()->json([
             'period' => $period,
+            'will_bill' => $willBill,
+            'waiting_run' => $waitingRun,
             ...$this->preRunReview->reviewList($period, $zoneId),
         ]);
     }

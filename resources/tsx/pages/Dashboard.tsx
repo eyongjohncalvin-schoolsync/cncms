@@ -18,9 +18,13 @@ import { StatCard } from '@/components/ui/StatCard';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { useCan } from '@/lib/permissions';
 import { Rate, type ZonePerformance } from '@/components/cash/ZonePerformance';
+import { WaitingRunsBanner } from '@/components/manuscripts/WaitingRunsBanner';
+import type { WaitingManuscriptRun } from '@/types';
 
 interface DashboardProps {
     period: string;
+    /** Manuscript runs still computing or waiting for review (owner, 2026-11-30). */
+    waitingRuns?: WaitingManuscriptRun[];
     /** Cash controls: open cash alerts (deferred; null when the viewer can't see them). */
     cash_alerts?: number | null;
     /** Zones with no active responsible collector (deferred; only for agents.manage). */
@@ -66,7 +70,16 @@ interface DashboardProps {
     };
 }
 
-export default function Dashboard({ period, stats, cash_alerts, uncovered_zones, spending, zone_performance, setup_guide }: DashboardProps) {
+export default function Dashboard({
+    period,
+    stats,
+    cash_alerts,
+    uncovered_zones,
+    spending,
+    zone_performance,
+    setup_guide,
+    waitingRuns = [],
+}: DashboardProps) {
     // Each figure only for a role allowed to see it (owner, 2026-11-02) — the server sends zeros otherwise.
     const can = useCan();
     const seeMoney = can('dashboard.money');
@@ -99,6 +112,11 @@ export default function Dashboard({ period, stats, cash_alerts, uncovered_zones,
         <AppLayout title="Dashboard">
             <Head title="Dashboard" />
             {setup_guide && <SetupGuide guide={setup_guide} />}
+            {waitingRuns.length > 0 && (
+                <div className="mb-4">
+                    <WaitingRunsBanner runs={waitingRuns} />
+                </div>
+            )}
             {typeof cash_alerts === 'number' && cash_alerts > 0 && (
                 <Link
                     href="/cash/alerts"

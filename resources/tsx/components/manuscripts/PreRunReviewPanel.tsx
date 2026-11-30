@@ -80,10 +80,17 @@ export function PreRunReviewPanel({ period, zoneUuid, loading, error, data, onRe
 
     return (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            {data.will_bill !== undefined && (
+                <p className="mb-2 text-base font-semibold text-slate-900">
+                    {data.will_bill.toLocaleString()} customer{data.will_bill === 1 ? '' : 's'} will be billed for{' '}
+                    {formatPeriodLabel(period)}.
+                </p>
+            )}
             <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-slate-700">
-                    <span className="font-semibold text-slate-900">{summary.count}</span> active customer{summary.count === 1 ? '' : 's'} flagged with
-                    nothing covering period <span className="font-medium">{period}</span> yet — total exposure{' '}
+                    {data.will_bill !== undefined ? 'Of them, ' : ''}
+                    <span className="font-semibold text-slate-900">{summary.count}</span> {summary.count === 1 ? 'has' : 'have'} not paid anything
+                    for <span className="font-medium">{formatPeriodLabel(period)}</span> yet — total{' '}
                     <span className="font-semibold text-slate-900">{formatCurrency(summary.total_exposure)}</span>.
                 </p>
                 <button
@@ -139,4 +146,15 @@ export function PreRunReviewPanel({ period, zoneUuid, loading, error, data, onRe
                 ))}
         </div>
     );
+}
+
+/** "2026-12" → "December 2026". */
+function formatPeriodLabel(period: string): string {
+    const [year, month] = period.split('-').map(Number);
+
+    if (!year || !month) {
+        return period;
+    }
+
+    return new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }

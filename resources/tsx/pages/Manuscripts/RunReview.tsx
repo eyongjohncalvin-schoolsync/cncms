@@ -82,6 +82,19 @@ export default function ManuscriptsRunReview({ run, computed_rows: computedRows,
     // reopening the Calculate modal.
     const preRunReview = usePreRunReview(run.period, undefined, run.status === 'pending_review');
 
+    // Throw away a computed run nobody wants (owner, 2026-11-30) — frees the
+    // period for a fresh run. Same action as Delete on Command Runs.
+    function discard() {
+        if (
+            !window.confirm(
+                `Discard this ${run.period} calculation? Nothing has been written to Manuscripts yet; this frees the month so you can run it again.`,
+            )
+        ) {
+            return;
+        }
+        router.post(`/settings/command-runs/${run.uuid}/rollback`);
+    }
+
     function publish() {
         router.post(`/settings/command-runs/${run.uuid}/publish`, {}, { preserveScroll: true });
     }
@@ -195,9 +208,16 @@ export default function ManuscriptsRunReview({ run, computed_rows: computedRows,
                             </p>
                             <ManuscriptRunSummary summary={run.computed_result_summary} />
                             {canPublish && (
-                                <Button type="button" onClick={publish} className="w-full justify-center sm:w-auto">
-                                    Publish this period
-                                </Button>
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                    <Button type="button" onClick={publish} className="w-full justify-center sm:w-auto">
+                                        Publish this period
+                                    </Button>
+                                    {run.status === 'pending_review' && (
+                                        <Button type="button" variant="secondary" onClick={discard} className="w-full justify-center sm:w-auto">
+                                            Discard this run
+                                        </Button>
+                                    )}
+                                </div>
                             )}
                         </CardBody>
                     </Card>

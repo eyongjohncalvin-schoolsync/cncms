@@ -225,6 +225,21 @@ class ManuscriptGenerationBatchService
             }
         } else {
             $commandRun->update(['status' => 'pending_review']);
+
+            // A scheduled run waits for a person — tell them (owner, 2026-11-30).
+            $this->announce(fn () => app(ManuscriptRunAlertService::class)->announceReady($commandRun));
+        }
+    }
+
+    /**
+     * An alert must never fail the run it reports on.
+     */
+    private function announce(callable $send): void
+    {
+        try {
+            $send();
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 
@@ -255,6 +270,11 @@ class ManuscriptGenerationBatchService
         ]);
 
         report($e);
+
+        // A manual run's person is watching the run screen; a scheduled one has nobody.
+        if ($commandRun->scheduled_task_id !== null) {
+            $this->announce(fn () => app(ManuscriptRunAlertService::class)->announceFailed($commandRun));
+        }
     }
 
     /**

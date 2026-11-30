@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\ArrearsAdjustment;
+use App\Models\CommandRun;
 use App\Models\Complaint;
 use App\Models\Notification;
 use App\Models\PaymentReversalRequest;
 use App\Models\Tenant;
 use App\Models\Voucher;
 use App\Services\ActionAlertService;
+use App\Services\ManuscriptRunAlertService;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 class AlertsEscalate extends Command
 {
     /** @var array<string, int> source type => hours before escalating */
-    public const array AFTER_HOURS = ['voucher' => 2, 'complaint' => 4, 'arrears_adjustment' => 24, 'reversal_request' => 24];
+    public const array AFTER_HOURS = ['voucher' => 2, 'complaint' => 4, 'arrears_adjustment' => 24, 'reversal_request' => 24, 'command_run' => 24];
 
     protected $signature = 'alerts:escalate {tenant? : Tenant id; omit for every tenant}';
 
@@ -82,6 +84,11 @@ class AlertsEscalate extends Command
 
         foreach (PaymentReversalRequest::query()->withoutGlobalScopes()->with('payment')->where('status', PaymentReversalRequest::STATUS_PENDING)->where('created_at', '<=', $before('reversal_request'))->get() as $request) {
             yield ['reversal_request', $request, 'A request to reverse a payment', '/payments/reversal-requests'];
+        }
+
+        // A computed run nobody reviewed blocks the month (owner, 2026-11-30).
+        foreach (CommandRun::query()->where('command', ManuscriptRunAlertService::COMMAND)->where('status', 'pending_review')->where('created_at', '<=', $before('command_run'))->get() as $run) {
+            yield ['command_run', $run, 'The '.ManuscriptRunAlertService::periodLabel($run->period).' manuscript calculation', "/manuscripts/runs/{$run->uuid}"];
         }
     }
 }
