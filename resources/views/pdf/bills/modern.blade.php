@@ -7,7 +7,15 @@
 
     Expects the same variables as classic.blade.php.
 --}}
+@php
+    // Colours, messages, support number and watermark (App\Support\BillBranding).
+    $brand = $branding ?? \App\Support\BillBranding::for($company);
+@endphp
 <style>
+    .bill-modern { position: relative; }
+    .bill-modern .mb-notes { margin-top: 10px; font-size: 11px; font-weight: bold; color: #b91c1c; }
+    .bill-modern .mb-custom { margin-top: 4px; font-size: 11px; font-style: italic; font-weight: bold; color: {{ $brand['primary'] }}; }
+    .bill-modern .mb-watermark { position: absolute; width: 100mm; left: 50%; margin-left: -50mm; top: 70mm; }
     .bill-modern {
         font-family: 'DejaVu Sans', sans-serif;
         font-size: 11px;
@@ -24,7 +32,7 @@
     }
     .bill-modern table.mb-band {
         width: 100%;
-        background: #0f172a;
+        background: {{ $brand['primary'] }};
         color: #fff;
         margin-bottom: 10px;
     }
@@ -74,21 +82,21 @@
         color: #555;
     }
     .bill-modern .mb-hero {
-        background: #eef2ff;
-        border: 1px solid #c7d2fe;
+        background: {{ $brand['tint'] }};
+        border: 1px solid {{ $brand['accent'] }};
         padding: 10px 12px;
         margin-bottom: 10px;
     }
     .bill-modern .mb-hero-label {
         font-size: 9px;
         text-transform: uppercase;
-        color: #4338ca;
+        color: {{ $brand['accent'] }};
         font-weight: bold;
     }
     .bill-modern .mb-hero-value {
         font-size: 24px;
         font-weight: bold;
-        color: #1e1b4b;
+        color: {{ $brand['primary'] }};
         font-family: 'DejaVu Sans Mono', monospace;
     }
     .bill-modern table.mb-breakdown {
@@ -258,6 +266,13 @@
         {{ number_format((float) ($company?->reconnection_fine ?? 0), 2) }} FCFA reconnection fine.
     </div>
 
+    @if ($brand['notes'] !== [])
+        <div class="mb-notes">{{ implode(' ', $brand['notes']) }}</div>
+    @endif
+    @if ($brand['custom_note'])
+        <div class="mb-custom">{{ $brand['custom_note'] }}</div>
+    @endif
+
     <table class="mb-chips">
         <tr>
             @if ($company?->momo_number)
@@ -271,7 +286,7 @@
             @if ($company?->tech_number)
                 <td>
                     <span class="mb-chip">
-                        <span class="mb-chip-label">Technical Support</span><br>
+                        <span class="mb-chip-label">Complaints / Support</span><br>
                         {{ $company->tech_number }}
                     </span>
                 </td>
@@ -285,5 +300,8 @@
             @if ($company->rccm_number && $company->niu) &nbsp;|&nbsp; @endif
             @if ($company->niu) NIU: {{ $company->niu }} @endif
         </div>
+    @endif
+    @if ($brand['watermark'])
+        <img src="{{ $brand['watermark'] }}" class="mb-watermark" alt="">
     @endif
 </div>

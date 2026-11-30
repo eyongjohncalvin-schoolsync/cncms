@@ -1,4 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
+import { TextInput } from '@/components/ui/TextInput';
 import { IconPrinter, IconCheck, IconAlertCircle, IconExternalLink, IconFileText } from '@tabler/icons-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { SettingsTabs } from '@/components/settings/SettingsTabs';
@@ -13,6 +15,249 @@ interface SettingsBillPrintingProps {
     bills_per_page: number;
     templates: BillTemplate[];
     bills_per_page_options: number[];
+    branding: BillBrandingSettings;
+}
+
+type Watermark = 'off' | 'very_light' | 'light';
+
+/** Bill messages and branding (owner, 2026-11-30 — App\Support\BillBranding). */
+interface BillBrandingSettings {
+    note_receipt: boolean;
+    note_momo: boolean;
+    note_custom: string | null;
+    note_max: number;
+    color_primary: string | null;
+    color_accent: string | null;
+    logo_colors: { primary: string; accent: string };
+    has_logo: boolean;
+    watermark: Watermark;
+    watermarks: Watermark[];
+    has_momo: boolean;
+    support: string | null;
+}
+
+type FormErrors = Record<string, string | undefined>;
+
+const WATERMARK_LABELS: Record<Watermark, string> = {
+    off: 'Off',
+    very_light: 'Very light',
+    light: 'Light',
+};
+
+function FieldError({ message }: { message?: string }) {
+    if (!message) {
+        return null;
+    }
+
+    return (
+        <p className="mt-2 flex items-center gap-1 text-xs text-red-600">
+            <IconAlertCircle size={14} />
+            {message}
+        </p>
+    );
+}
+
+/** A switch posted as 0/1: the hidden 0 is sent when the box is unticked. */
+function Toggle({ name, label, hint, defaultChecked }: { name: string; label: string; hint: string; defaultChecked: boolean }) {
+    return (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-slate-300">
+            <input type="hidden" name={name} value="0" />
+            <input
+                type="checkbox"
+                name={name}
+                value="1"
+                defaultChecked={defaultChecked}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+            />
+            <span>
+                <span className="block text-sm font-medium text-slate-900">{label}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
+            </span>
+        </label>
+    );
+}
+
+function BillMessagesCard({ branding, errors }: { branding: BillBrandingSettings; errors: FormErrors }) {
+    const [custom, setCustom] = useState(branding.note_custom ?? '');
+
+    return (
+        <Card className="animate-fade-up">
+            <CardHeader className="border-b border-slate-100">
+                <h2 className="text-base font-semibold text-slate-900">Bill Messages</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Short lines printed on every bill. Kept short so they fit even 3 bills per page.</p>
+            </CardHeader>
+            <CardBody className="space-y-4 p-6">
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Toggle
+                        name="bill_note_receipt"
+                        label="Receipt warning"
+                        hint="“Never pay without an official receipt.”"
+                        defaultChecked={branding.note_receipt}
+                    />
+                    <Toggle
+                        name="bill_note_momo"
+                        label="Mobile Money warning"
+                        hint={
+                            branding.has_momo
+                                ? '“Send MoMo only to the number on this bill.”'
+                                : 'Add a MoMo number in Company Info first — the warning prints only with one.'
+                        }
+                        defaultChecked={branding.note_momo}
+                    />
+                </div>
+                <div>
+                    <TextInput
+                        id="bill_note_custom"
+                        name="bill_note_custom"
+                        label="Your message (optional)"
+                        placeholder="e.g. Merry Christmas and a happy new year from all of us!"
+                        maxLength={branding.note_max}
+                        value={custom}
+                        onChange={(event) => setCustom(event.target.value)}
+                        error={errors.bill_note_custom}
+                        hint={`${custom.length}/${branding.note_max} characters — clear it to print nothing.`}
+                    />
+                </div>
+                <p className="text-xs text-slate-500">
+                    {branding.support ? (
+                        <>
+                            Every bill also shows your complaints / support number, <span className="font-medium text-slate-700">{branding.support}</span>.
+                        </>
+                    ) : (
+                        <>No support number is set — add one in Company Info so customers know where to call with complaints.</>
+                    )}
+                </p>
+            </CardBody>
+        </Card>
+    );
+}
+
+function BillLookCard({ branding, errors }: { branding: BillBrandingSettings; errors: FormErrors }) {
+    const [useLogoColors, setUseLogoColors] = useState(branding.color_primary === null && branding.color_accent === null);
+    const [primary, setPrimary] = useState(branding.color_primary ?? branding.logo_colors.primary);
+    const [accent, setAccent] = useState(branding.color_accent ?? branding.logo_colors.accent);
+
+    return (
+        <Card className="animate-fade-up">
+            <CardHeader className="border-b border-slate-100">
+                <h2 className="text-base font-semibold text-slate-900">Colours &amp; Watermark</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                    Used by the coloured bill (2 or 3 per page) and Signal Modern. Classic and Kumba Compact stay black-and-white for cheap
+                    printing; all of them carry the watermark.
+                </p>
+            </CardHeader>
+            <CardBody className="space-y-5 p-6">
+                <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                        type="checkbox"
+                        checked={useLogoColors}
+                        onChange={(event) => setUseLogoColors(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                    />
+                    <span>
+                        <span className="block text-sm font-medium text-slate-900">Use the colours of my logo</span>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                            {branding.has_logo
+                                ? 'Picked from your logo automatically. Untick to choose your own.'
+                                : 'No logo uploaded yet — the bill uses the default blue until you add one in Company Info.'}
+                        </span>
+                    </span>
+                </label>
+
+                {useLogoColors ? (
+                    <>
+                        <input type="hidden" name="bill_color_primary" value="" />
+                        <input type="hidden" name="bill_color_accent" value="" />
+                        <div className="flex flex-wrap gap-4">
+                            <Swatch label="Main colour" colour={branding.logo_colors.primary} />
+                            <Swatch label="Accent" colour={branding.logo_colors.accent} />
+                        </div>
+                    </>
+                ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <ColourField name="bill_color_primary" label="Main colour" hint="Headings and the TOTAL bar" value={primary} onChange={setPrimary} error={errors.bill_color_primary} />
+                        <ColourField name="bill_color_accent" label="Accent" hint="Top stripe, BILL label and the MoMo box" value={accent} onChange={setAccent} error={errors.bill_color_accent} />
+                    </div>
+                )}
+                <p className="text-xs text-slate-500">Colours that are too light to read are darkened automatically when printing.</p>
+
+                <div>
+                    <p className="text-sm font-medium text-slate-900">Logo watermark</p>
+                    <p className="mt-0.5 text-xs text-slate-500">Your logo, faded across the middle of each bill. Makes photocopied fake bills easier to spot.</p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                        {branding.watermarks.map((option) => (
+                            <label
+                                key={option}
+                                className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm hover:border-slate-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50"
+                            >
+                                <input
+                                    type="radio"
+                                    name="bill_watermark"
+                                    value={option}
+                                    defaultChecked={branding.watermark === option}
+                                    className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-600"
+                                />
+                                {WATERMARK_LABELS[option]}
+                            </label>
+                        ))}
+                    </div>
+                    {!branding.has_logo && <p className="mt-2 text-xs text-amber-700">The watermark appears once a logo (PNG, JPG or WEBP) is uploaded.</p>}
+                    <FieldError message={errors.bill_watermark} />
+                </div>
+
+                <p className="text-xs text-slate-500">Save, then open a Preview above to see the result as a real PDF.</p>
+            </CardBody>
+        </Card>
+    );
+}
+
+function Swatch({ label, colour }: { label: string; colour: string }) {
+    return (
+        <span className="flex items-center gap-2 text-sm text-slate-700">
+            <span className="h-8 w-8 rounded-lg ring-1 ring-slate-200" style={{ backgroundColor: colour }} />
+            <span>
+                <span className="block font-medium">{label}</span>
+                <span className="block font-mono text-xs text-slate-500">{colour}</span>
+            </span>
+        </span>
+    );
+}
+
+function ColourField({
+    name,
+    label,
+    hint,
+    value,
+    onChange,
+    error,
+}: {
+    name: string;
+    label: string;
+    hint: string;
+    value: string;
+    onChange: (value: string) => void;
+    error?: string;
+}) {
+    return (
+        <div>
+            <label htmlFor={name} className="text-sm font-medium text-slate-700">
+                {label}
+            </label>
+            <div className="mt-1.5 flex items-center gap-3">
+                <input
+                    id={name}
+                    type="color"
+                    name={name}
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                    className="h-10 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+                />
+                <span className="font-mono text-xs text-slate-500">{value}</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">{hint}</p>
+            <FieldError message={error} />
+        </div>
+    );
 }
 
 const TEMPLATE_META: Record<BillTemplate, { name: string; description: string }> = {
@@ -76,6 +321,7 @@ export default function SettingsBillPrinting({
     bills_per_page,
     templates,
     bills_per_page_options,
+    branding,
 }: SettingsBillPrintingProps) {
     return (
         <AppLayout
@@ -171,9 +417,8 @@ export default function SettingsBillPrinting({
                                 <CardHeader className="border-b border-slate-100">
                                     <h2 className="text-base font-semibold text-slate-900">Bills Per Page</h2>
                                     <p className="mt-0.5 text-xs text-slate-500">
-                                        For bulk printing runs. Above 1, every cell always uses the Kumba Compact
-                                        layout regardless of the template selected above, since it's the one sized
-                                        for a shared sheet.
+                                        For bulk printing runs. 2 and 3 per page use the coloured card; 4 per page uses
+                                        the black-and-white Kumba Compact layout, whatever template is selected above.
                                     </p>
                                 </CardHeader>
                                 <CardBody className="p-6">
@@ -191,8 +436,21 @@ export default function SettingsBillPrinting({
                                                     className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-600"
                                                 />
                                                 <DensityDiagram density={option} />
-                                                <span className="text-sm font-medium text-slate-900">
-                                                    {option} {option === 1 ? 'bill' : 'bills'} / page
+                                                <span className="flex flex-col gap-1">
+                                                    <span className="text-sm font-medium text-slate-900">
+                                                        {option} {option === 1 ? 'bill' : 'bills'} / page
+                                                    </span>
+                                                    {option > 1 && (
+                                                        <a
+                                                            href={`/settings/bill-printing/preview-sheet/${option}`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                                                        >
+                                                            Preview
+                                                            <IconExternalLink size={12} stroke={1.75} />
+                                                        </a>
+                                                    )}
                                                 </span>
                                             </label>
                                         ))}
@@ -205,6 +463,9 @@ export default function SettingsBillPrinting({
                                     )}
                                 </CardBody>
                             </Card>
+
+                            <BillMessagesCard branding={branding} errors={errors} />
+                            <BillLookCard branding={branding} errors={errors} />
 
                             <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>

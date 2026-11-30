@@ -16,7 +16,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-#[Fillable(['branch_id', 'name', 'location', 'head_office', 'email', 'phone', 'tech_number', 'momo_number', 'momo_name', 'reconnection_fine', 'arrears_second_approval_threshold', 'voucher_approval_limit', 'voucher_daily_limit', 'monthly_spending_cap', 'remittance_deadline_hours', 'advance_settlement_days', 'rccm_number', 'niu', 'default_locale', 'bill_template', 'bills_per_page', 'max_free_months', 'relocation_fee', 'reinstallation_fee', 'agent_customer_limit', 'compensation_months_without_approval', 'deposit_confirmations'])]
+#[Fillable(['branch_id', 'name', 'location', 'head_office', 'email', 'phone', 'tech_number', 'momo_number', 'momo_name', 'reconnection_fine', 'arrears_second_approval_threshold', 'voucher_approval_limit', 'voucher_daily_limit', 'monthly_spending_cap', 'remittance_deadline_hours', 'advance_settlement_days', 'rccm_number', 'niu', 'default_locale', 'bill_template', 'bills_per_page', 'max_free_months', 'relocation_fee', 'reinstallation_fee', 'agent_customer_limit', 'compensation_months_without_approval', 'deposit_confirmations', 'bill_note_receipt', 'bill_note_momo', 'bill_note_custom', 'bill_color_primary', 'bill_color_accent', 'bill_watermark'])]
 #[RouteKey('uuid')]
 class Company extends Model implements HasMedia
 {
@@ -40,6 +40,12 @@ class Company extends Model implements HasMedia
      */
     public const array BILLS_PER_PAGE_OPTIONS = [1, 2, 3, 4];
 
+    /** The logo faded behind each bill (App\Support\BillBranding). */
+    public const array BILL_WATERMARKS = ['off', 'very_light', 'light'];
+
+    /** Longest custom bill message that still fits the 3-per-A4 card. */
+    public const int BILL_NOTE_MAX = 90;
+
     protected function casts(): array
     {
         return [
@@ -52,6 +58,8 @@ class Company extends Model implements HasMedia
             'advance_settlement_days' => 'integer',
             'cash_controls_start_date' => 'date',
             'bills_per_page' => 'integer',
+            'bill_note_receipt' => 'boolean',
+            'bill_note_momo' => 'boolean',
             'agent_customer_limit' => 'integer',
             // Default relocation / re-installation fees; null = no default.
             'relocation_fee' => 'decimal:2',

@@ -15,7 +15,16 @@
     (the zone's responsible collector; the line is left out when it has none)
     and $is_sample (bool, only set by ManuscriptService::sampleBillData()).
 --}}
+@php
+    // Messages, support number and watermark (App\Support\BillBranding).
+    // Classic stays black-and-white: no brand colours.
+    $brand = $branding ?? \App\Support\BillBranding::for($company);
+@endphp
 <style>
+    .bill-classic { position: relative; }
+    .bill-classic .bc-notes { margin-top: 8px; font-size: 11px; font-weight: bold; }
+    .bill-classic .bc-custom { margin-top: 4px; font-size: 11px; font-style: italic; }
+    .bill-classic .bc-watermark { position: absolute; width: 100mm; left: 50%; margin-left: -50mm; top: 70mm; }
     .bill-classic {
         font-family: 'DejaVu Sans', sans-serif;
         font-size: 11px;
@@ -232,6 +241,13 @@
         {{ number_format((float) ($company?->reconnection_fine ?? 0), 2) }} FCFA reconnection fine.
     </div>
 
+    @if ($brand['notes'] !== [])
+        <div class="bc-notes">{{ implode(' ', $brand['notes']) }}</div>
+    @endif
+    @if ($brand['custom_note'])
+        <div class="bc-custom">{{ $brand['custom_note'] }}</div>
+    @endif
+
     <table class="bc-box">
         @if ($company?->momo_number)
             <tr>
@@ -241,7 +257,7 @@
         @endif
         @if ($company?->tech_number)
             <tr>
-                <td class="bc-label">Technical / Billing Support</td>
+                <td class="bc-label">Complaints / Support</td>
                 <td>{{ $company->tech_number }}</td>
             </tr>
         @endif
@@ -253,5 +269,8 @@
             @if ($company->rccm_number && $company->niu) &nbsp;|&nbsp; @endif
             @if ($company->niu) NIU: {{ $company->niu }} @endif
         </div>
+    @endif
+    @if ($brand['watermark'])
+        <img src="{{ $brand['watermark'] }}" class="bc-watermark" alt="">
     @endif
 </div>

@@ -77,6 +77,7 @@ Route::patch('settings/notifications', [SettingsNotificationController::class, '
 Route::get('settings/bill-printing', [SettingsBillPrintingController::class, 'edit'])->name('settings.bill-printing.edit');
 Route::patch('settings/bill-printing', [SettingsBillPrintingController::class, 'update'])->name('settings.bill-printing.update');
 Route::get('settings/bill-printing/preview/{template}', [SettingsBillPrintingController::class, 'preview'])->name('settings.bill-printing.preview');
+Route::get('settings/bill-printing/preview-sheet/{density}', [SettingsBillPrintingController::class, 'previewSheet'])->whereNumber('density')->name('settings.bill-printing.preview-sheet');
 
 // The company's service catalogue (services.md sections 6-7) — TV/Internet/
 // VOD/Satellite Hosting and, one level under each, its priced "options"

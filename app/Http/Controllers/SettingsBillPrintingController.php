@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateBillPrintingRequest;
 use App\Models\Company;
 use App\Services\ManuscriptService;
+use App\Support\BillBranding;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -40,7 +41,42 @@ class SettingsBillPrintingController extends Controller
             'bills_per_page' => $company?->bills_per_page ?? 1,
             'templates' => Company::BILL_TEMPLATES,
             'bills_per_page_options' => Company::BILLS_PER_PAGE_OPTIONS,
+            // Messages and branding (owner, 2026-11-30 — App\Support\BillBranding).
+            'branding' => [
+                'note_receipt' => $company?->bill_note_receipt ?? true,
+                'note_momo' => $company?->bill_note_momo ?? true,
+                'note_custom' => $company?->bill_note_custom,
+                'note_max' => Company::BILL_NOTE_MAX,
+                'color_primary' => $company?->bill_color_primary,
+                'color_accent' => $company?->bill_color_accent,
+                'logo_colors' => BillBranding::logoColors($company),
+                'has_logo' => $company?->getFirstMedia('logo') !== null,
+                'watermark' => $company?->bill_watermark ?? 'light',
+                'watermarks' => Company::BILL_WATERMARKS,
+                'has_momo' => filled($company?->momo_number),
+                'support' => $company?->tech_number,
+            ],
         ]);
+    }
+
+    /**
+     * GET /settings/bill-printing/preview-sheet/{density} — one A4 sheet of
+     * the sample bill at 2, 3 or 4 per page, with the saved messages,
+     * colours and watermark.
+     */
+    public function previewSheet(int $density): SymfonyResponse
+    {
+        $this->authorize('view', Company::class);
+
+        abort_unless(in_array($density, [2, 3, 4], true), 404);
+
+        $data = $this->manuscripts->sampleBillData();
+
+        return Pdf::loadView('pdf.bills._grid', [
+            'bills' => array_fill(0, $density, $data),
+            'density' => $density,
+            'template' => 'classic',
+        ])->setPaper('a4', 'portrait')->stream("bill-preview-{$density}-per-page.pdf");
     }
 
     public function update(UpdateBillPrintingRequest $request): RedirectResponse
@@ -50,6 +86,7 @@ class SettingsBillPrintingController extends Controller
         $company->update($request->validated());
 
         Company::forgetCache();
+        BillBranding::flush();
 
         return redirect()->route('settings.bill-printing.edit')->with('success', 'Bill printing settings updated.');
     }

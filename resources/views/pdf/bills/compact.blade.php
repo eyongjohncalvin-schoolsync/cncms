@@ -14,8 +14,19 @@
     // are left empty for the agent's pen; only the standard price prints.
     $blank = ! empty($is_blank);
     $writeIn = '....................';
+    // Messages, support number and watermark (App\Support\BillBranding).
+    // This card stays black-and-white for weak toner: no brand colours.
+    $brand = $branding ?? \App\Support\BillBranding::for($company);
+    $notes = $brand['notes'];
+    if ($blank && ! in_array('Never pay without an official receipt.', $notes, true)) {
+        array_unshift($notes, 'Blank bill — valid only with an official receipt.');
+    }
 @endphp
 <style>
+    .bill-compact { position: relative; }
+    .bill-compact .kc-notes { font-size: 7px; font-weight: bold; margin-bottom: 2px; }
+    .bill-compact .kc-custom { font-size: 7px; font-style: italic; margin-bottom: 2px; }
+    .bill-compact .kc-watermark { position: absolute; width: 42mm; left: 50%; margin-left: -14mm; top: 22mm; }
     .bill-compact table.kc-fields.kc-handwrite td { padding: 4px 0; border-bottom: 1px dotted #999; }
     .bill-compact .kc-write { color: #999; }
     .bill-compact {
@@ -218,13 +229,21 @@
         </table>
     @endforeach
 
+    @if ($notes !== [])
+        <div class="kc-notes">{{ implode(' ', $notes) }}</div>
+    @endif
+    @if ($brand['custom_note'])
+        <div class="kc-custom">{{ $brand['custom_note'] }}</div>
+    @endif
+
     <div class="kc-warning">
-        @if ($blank)
-            <b>Blank bill — valid only with an official receipt.</b>
-        @endif
         Reconnection fine: {{ number_format((float) ($company?->reconnection_fine ?? 0), 2) }} FCFA.
-        MOMO: {{ $company?->momo_number }} ({{ $company?->momo_name }}).
-        Support: {{ $company?->tech_number }}.
+        @if ($company?->momo_number)
+            MOMO: {{ $company->momo_number }}@if ($company->momo_name) ({{ $company->momo_name }})@endif.
+        @endif
+        @if ($brand['support'])
+            <b>Complaints / support: {{ $brand['support'] }}.</b>
+        @endif
     </div>
 
     @if ($company?->rccm_number || $company?->niu)
@@ -233,5 +252,9 @@
             @if ($company->rccm_number && $company->niu) | @endif
             @if ($company->niu) NIU: {{ $company->niu }} @endif
         </div>
+    @endif
+    {{-- The logo, faded, over the card (App\Support\BillBranding). --}}
+    @if ($brand['watermark'])
+        <img src="{{ $brand['watermark'] }}" class="kc-watermark" alt="">
     @endif
 </div>

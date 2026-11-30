@@ -18,6 +18,13 @@
     // are left empty for the agent's pen; only the standard price prints.
     $blank = ! empty($is_blank);
     $writeIn = '.................................';
+    // Colours, watermark, messages and support number (App\Support\BillBranding).
+    $brand = $branding ?? \App\Support\BillBranding::for($company);
+    $notes = $brand['notes'];
+    // A blank bill always says it: no receipt, no payment.
+    if ($blank && ! in_array('Never pay without an official receipt.', $notes, true)) {
+        array_unshift($notes, 'Payment is valid only with an official receipt.');
+    }
 @endphp
 <style>
     .bill-strip {
@@ -27,32 +34,32 @@
         border-radius: 8px;
         background: #fff;
     }
-    .bill-strip .bs-rule-navy { height: 5px; background: #1e3a8a; border-top-left-radius: 8px; border-top-right-radius: 8px; }
-    .bill-strip .bs-rule-blue { height: 3px; background: #1a9ad6; }
+    .bill-strip .bs-rule-navy { height: 5px; background: {{ $brand['primary'] }}; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+    .bill-strip .bs-rule-blue { height: 3px; background: {{ $brand['accent'] }}; }
     .bill-strip .bs-body { padding: 0 14px 10px 14px; }
     .bill-strip table { width: 100%; border-collapse: collapse; }
     .bill-strip td { vertical-align: middle; }
     .bill-strip .bs-sample-flag { text-align: center; font-weight: bold; color: #b91c1c; border: 1px dashed #b91c1c; padding: 2px; margin-top: 4px; font-size: 8px; }
-    .bill-strip .bs-name { font-weight: bold; color: #1e3a8a; }
+    .bill-strip .bs-name { font-weight: bold; color: {{ $brand['primary'] }}; }
     .bill-strip .bs-sub { color: #4b5563; }
-    .bill-strip .bs-pill { display: inline-block; background: #1a9ad6; color: #fff; font-weight: bold; letter-spacing: 1px; border-radius: 3px; }
-    .bill-strip .bs-period { font-weight: bold; color: #1e3a8a; }
-    .bill-strip .bs-meta { background: #e8f2fb; border-radius: 4px; color: #4b5563; }
-    .bill-strip .bs-meta b { color: #1e3a8a; }
+    .bill-strip .bs-pill { display: inline-block; background: {{ $brand['accent'] }}; color: #fff; font-weight: bold; letter-spacing: 1px; border-radius: 3px; }
+    .bill-strip .bs-period { font-weight: bold; color: {{ $brand['primary'] }}; }
+    .bill-strip .bs-meta { background: {{ $brand['tint'] }}; border-radius: 4px; color: #4b5563; }
+    .bill-strip .bs-meta b { color: {{ $brand['primary'] }}; }
     .bill-strip .bs-meta .bs-deadline { color: #c0392b; }
     .bill-strip table.bs-fields td { border-bottom: 1px solid #dbe3ee; }
     .bill-strip table.bs-fields td.bs-label { color: #4b5563; }
     .bill-strip table.bs-money td.bs-val { text-align: right; font-family: 'DejaVu Sans Mono', monospace; }
-    .bill-strip table.bs-money tr.bs-shade td { background: #f2f6fb; }
+    .bill-strip table.bs-money tr.bs-shade td { background: {{ $brand['soft'] }}; }
     .bill-strip table.bs-money tr.bs-extra td { color: #7c2d12; }
-    .bill-strip .bs-total { background: #1e3a8a; color: #fff; border-left: 6px solid #1a9ad6; }
+    .bill-strip .bs-total { background: {{ $brand['primary'] }}; color: #fff; border-left: 6px solid {{ $brand['accent'] }}; }
     .bill-strip .bs-total-label { font-weight: bold; }
-    .bill-strip .bs-total-words { font-style: italic; color: #cbd5f0; }
+    .bill-strip .bs-total-words { font-style: italic; color: {{ $brand['muted_on_primary'] }}; }
     .bill-strip .bs-total-val { text-align: right; font-weight: bold; font-family: 'DejaVu Sans Mono', monospace; }
-    .bill-strip .bs-total-val span { color: #9fd3f0; }
-    .bill-strip .bs-momo { border: 1.5px solid #1a9ad6; }
-    .bill-strip .bs-momo-label { color: #1a9ad6; font-weight: bold; letter-spacing: 0.5px; }
-    .bill-strip .bs-momo-value { color: #1e3a8a; font-weight: bold; }
+    .bill-strip .bs-total-val span { color: {{ $brand['muted_on_primary'] }}; }
+    .bill-strip .bs-momo { border: 1.5px solid {{ $brand['accent'] }}; }
+    .bill-strip .bs-momo-label { color: {{ $brand['accent'] }}; font-weight: bold; letter-spacing: 0.5px; }
+    .bill-strip .bs-momo-value { color: {{ $brand['primary'] }}; font-weight: bold; }
     .bill-strip .bs-notice { color: #4b5563; }
     .bill-strip .bs-notice b { color: #c0392b; }
     .bill-strip .bs-blank-flag { color: #7c2d12; font-weight: bold; }
@@ -109,6 +116,18 @@
     .bs-third .bs-momo-label { font-size: 7px; }
     .bs-third .bs-momo-value { font-size: 9px; }
     .bs-third .bs-notice { font-size: 7px; padding-left: 8px; }
+
+    /* Messages, support number and the logo watermark (owner, 2026-11-30). */
+    .bill-strip { position: relative; }
+    .bill-strip .bs-notes { color: #b91c1c; font-weight: bold; }
+    .bill-strip .bs-custom { color: {{ $brand['primary'] }}; font-style: italic; font-weight: bold; }
+    .bill-strip .bs-watermark { position: absolute; left: 50%; }
+    .bs-half .bs-watermark { width: 70mm; margin-left: -35mm; top: 28mm; }
+    .bs-third .bs-watermark { width: 50mm; margin-left: -25mm; top: 16mm; }
+    .bs-half .bs-support-label { margin-top: 4px; }
+    .bs-third .bs-support-label { margin-top: 2px; }
+    .bs-half .bs-notes, .bs-half .bs-custom { margin-bottom: 2px; }
+    .bs-third .bs-notes, .bs-third .bs-custom { margin-bottom: 1px; }
 </style>
 <div class="bill-strip bs-{{ $stripSize }}">
     <div class="bs-rule-navy"></div>
@@ -212,20 +231,34 @@
 
         <table class="bs-bottom">
             <tr>
-                @if ($company?->momo_number)
+                @if ($company?->momo_number || $brand['support'])
                     <td style="width: 46%;" class="bs-momo">
-                        <div class="bs-momo-label">MOMO PAYMENT</div>
-                        <div class="bs-momo-value">{{ $company->momo_number }}@if ($company->momo_name) &mdash; {{ $company->momo_name }}@endif</div>
+                        @if ($company?->momo_number)
+                            <div class="bs-momo-label">MOMO PAYMENT</div>
+                            <div class="bs-momo-value">{{ $company->momo_number }}@if ($company->momo_name) &mdash; {{ $company->momo_name }}@endif</div>
+                        @endif
+                        @if ($brand['support'])
+                            <div class="bs-momo-label bs-support-label">COMPLAINTS / SUPPORT</div>
+                            <div class="bs-momo-value">{{ $brand['support'] }}</div>
+                        @endif
                     </td>
                 @endif
                 <td class="bs-notice">
-                    @if ($blank)
-                        <b>Payment is valid only with an official receipt.</b>
+                    @if ($notes !== [])
+                        <div class="bs-notes">{{ implode(' ', $notes) }}</div>
                     @endif
-                    Pay before the deadline to avoid disconnection. Reconnection requires payment of the
-                    outstanding balance plus a <b>{{ $fine }} FCFA</b> reconnection fine.
+                    @if ($brand['custom_note'])
+                        <div class="bs-custom">{{ $brand['custom_note'] }}</div>
+                    @endif
+                    Pay before the deadline to avoid disconnection. Reconnection: balance plus a <b>{{ $fine }} FCFA</b> fine.
                 </td>
             </tr>
         </table>
     </div>
+    {{-- The logo, faded, over the middle of the card (BillBranding) —
+         last, so the shaded rows don't hide it; at 5–8% the text stays
+         clear and a photocopy loses it. --}}
+    @if ($brand['watermark'])
+        <img src="{{ $brand['watermark'] }}" class="bs-watermark" alt="">
+    @endif
 </div>
