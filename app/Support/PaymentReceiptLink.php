@@ -86,6 +86,26 @@ final class PaymentReceiptLink
         );
     }
 
+    /** A bill link stays open through the month it is for and a while after. */
+    public const int BILL_EXPIRY_DAYS = 45;
+
+    /**
+     * Signed, public link to $customer's bill for $period — the same PDF
+     * staff print — sent inside the WhatsApp bill message.
+     */
+    public static function bill(Customer $customer, string $period): string
+    {
+        return URL::temporarySignedRoute(
+            'customers.bill.shared',
+            now()->addDays(self::BILL_EXPIRY_DAYS),
+            [
+                'customerUuid' => $customer->uuid,
+                'tenant' => (string) (tenant()?->getTenantKey() ?? ''),
+                'period' => $period,
+            ],
+        );
+    }
+
     /**
      * Signed, public, ~7-day link to a customer's statement of account for
      * $from..$to — what the mobile app opens in the device browser.

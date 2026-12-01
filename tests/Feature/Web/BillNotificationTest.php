@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\TenantUser;
 use App\Models\User;
 use App\Services\BillNotificationService;
+use App\Support\PaymentReceiptLink;
 use Database\Factories\CompanyFactory;
 use Database\Factories\CustomerFactory;
 use Database\Factories\ManuscriptFactory;
@@ -195,6 +196,75 @@ class BillNotificationTest extends TestCase
         $response->assertSessionHas('error');
 
         $this->assertDatabaseMissing('messages', ['customer_id' => $customer->id]);
+    }
+
+    public function test_bill_message_links_the_actual_bill_and_offers_paying_at_the_office(): void
+    {
+        CompanyFactory::new()->current([
+            'momo_number' => '670000000',
+            'head_office' => 'Opposite Total Fiango',
+            'location' => 'KUMBA',
+            'phone' => '677111222',
+        ]);
+        $period = Carbon::now()->format('Y-m');
+        $customer = CustomerFactory::new()->active()->create(['phone' => '677440670']);
+        ManuscriptFactory::new()->forPeriod($period)->create(['customer_id' => $customer->id, 'total_bill' => 5000]);
+
+        $message = (string) app(BillNotificationService::class)->composeMessage($customer->fresh());
+
+        $this->assertStringContainsString('See your bill: '.url("/customers/{$customer->uuid}/bill/shared"), $message);
+        $this->assertStringContainsString('period='.$period, $message);
+        $this->assertStringContainsString('You can also pay in cash at our office (Opposite Total Fiango, KUMBA)', $message);
+        $this->assertStringContainsString('Call 677111222', $message);
+    }
+
+    public function test_bill_message_without_momo_still_points_to_the_office(): void
+    {
+        CompanyFactory::new()->current(['momo_number' => null, 'head_office' => null, 'location' => 'KUMBA']);
+        $period = Carbon::now()->format('Y-m');
+        $customer = CustomerFactory::new()->active()->create(['phone' => '677440670']);
+        ManuscriptFactory::new()->forPeriod($period)->create(['customer_id' => $customer->id, 'total_bill' => 5000]);
+
+        $message = (string) app(BillNotificationService::class)->composeMessage($customer->fresh());
+
+        $this->assertStringNotContainsString('MOMO', $message);
+        $this->assertStringContainsString('You can pay at our office (KUMBA)', $message);
+    }
+
+    public function test_the_shared_bill_link_opens_the_bill_pdf_without_logging_in(): void
+    {
+        CompanyFactory::new()->create();
+        $period = Carbon::now()->format('Y-m');
+        $customer = CustomerFactory::new()->active()->create();
+        ManuscriptFactory::new()->forPeriod($period)->create(['customer_id' => $customer->id, 'total_bill' => 5000]);
+
+        $response = $this->get(PaymentReceiptLink::bill($customer, $period));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    public function test_a_tampered_shared_bill_link_is_refused(): void
+    {
+        CompanyFactory::new()->create();
+        $period = Carbon::now()->format('Y-m');
+        $customer = CustomerFactory::new()->active()->create();
+        $other = CustomerFactory::new()->active()->create();
+        ManuscriptFactory::new()->forPeriod($period)->create(['customer_id' => $other->id, 'total_bill' => 5000]);
+
+        $link = str_replace($customer->uuid, $other->uuid, PaymentReceiptLink::bill($customer, $period));
+
+        $this->get($link)->assertForbidden();
+    }
+
+    public function test_the_shared_bill_link_is_gone_once_the_customer_is_no_longer_active(): void
+    {
+        CompanyFactory::new()->create();
+        $period = Carbon::now()->format('Y-m');
+        $customer = CustomerFactory::new()->disconnected()->create();
+        ManuscriptFactory::new()->forPeriod($period)->create(['customer_id' => $customer->id, 'total_bill' => 5000]);
+
+        $this->get(PaymentReceiptLink::bill($customer, $period))->assertNotFound();
     }
 
     public function test_worker_role_cannot_view_manuscripts_or_send_a_bill(): void

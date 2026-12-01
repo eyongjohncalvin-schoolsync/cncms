@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Manuscript;
 use App\Support\CameroonPhone;
+use App\Support\PaymentReceiptLink;
 use Illuminate\Support\Carbon;
 
 /**
@@ -82,15 +83,27 @@ final class BillNotificationService
         $lines = [
             "Hello {$customer->name}, this is a reminder from ".($company?->name ?? 'us').'.',
             "Your current bill for {$periodLabel} is {$amount} FCFA, due by {$deadline}.",
+            'See your bill: '.PaymentReceiptLink::bill($customer, $manuscript->period),
         ];
 
         if ($company?->momo_number) {
             $lines[] = 'Pay via MOMO: '.$company->momo_number.($company->momo_name ? " ({$company->momo_name})" : '');
         }
 
+        // Owner (2026-12): say plainly that the office takes cash too — not
+        // everyone can or will pay by MoMo, and it builds trust.
+        $office = collect([$company?->head_office, $company?->location])->filter()->implode(', ');
+        $lines[] = $company?->momo_number
+            ? 'You can also pay in cash at our office'.($office !== '' ? " ({$office})" : '').' and get a receipt.'
+            : 'You can pay at our office'.($office !== '' ? " ({$office})" : '').' and get a receipt.';
+
+        if ($company?->phone) {
+            $lines[] = "Questions? Call {$company->phone}.";
+        }
+
         $lines[] = 'Thank you for staying connected.';
 
-        return implode(' ', $lines);
+        return implode("\n", $lines);
     }
 
     /**

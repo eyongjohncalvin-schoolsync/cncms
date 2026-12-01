@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\CustomerStatementController;
 use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\ReceiptCheckController;
+use App\Http\Controllers\SharedBillController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -45,6 +46,14 @@ Route::get('payment-receipts/{receiptUuid}/verify', [PaymentReceiptController::c
 Route::get('customers/{customerUuid}/statement/shared', [CustomerStatementController::class, 'sharedPdf'])
     ->middleware(['signed', 'throttle:receipt-share'])
     ->name('customers.statement.shared');
+
+// A customer's bill for one period — the link inside the WhatsApp bill
+// message (App\Support\PaymentReceiptLink::bill()). Signed, lives until a
+// while after the pay-before day; tenant and period are covered by the
+// signature.
+Route::get('customers/{customerUuid}/bill/shared', [SharedBillController::class, 'show'])
+    ->middleware(['signed', 'throttle:receipt-share'])
+    ->name('customers.bill.shared');
 
 // The short check link printed as the QR on every receipt from cash
 // controls onwards (docs/plans/cash-controls.md): /r/{tenant}/{number}?c=CODE.
