@@ -1136,14 +1136,31 @@ export interface UnpaidCustomerApi {
     /** Recorded, not yet verified ("waiting" list only). */
     pending_amount: string | null;
     last_payment_date: string | null;
+    /** Verified payments towards that month's bill ("still owing" list), null when none. */
+    paid_amount?: string | null;
+    /** What is still left to pay on that month's bill. */
+    owed?: string;
+    /** The last payment reminder about that month's bill (owner, 2026-12-07); unpaid/owing lists only. */
+    reminded?: { at: string; by: string | null } | null;
+    /** wa.me link with the reminder; null when it cannot be sent (no usable number, not allowed, past month). */
+    reminder_url?: string | null;
 }
 
 export interface UnpaidCustomersResponse {
     month: string;
     current_month: string;
-    summary: { unpaid_count: number; unpaid_total: string; pending_count: number; pending_total: string };
+    /** Payment reminders allowed (the open month and payments.send_reminder); absent on older servers. */
+    can_remind?: boolean;
+    summary: { unpaid_count: number; unpaid_total: string; pending_count: number; pending_total: string; owing_count?: number; owing_total?: string };
     unpaid: UnpaidCustomerApi[];
+    /** Paid part of the bill, the rest still owed (2026-12-07). */
+    owing?: UnpaidCustomerApi[];
     pending: UnpaidCustomerApi[];
+}
+
+export interface PaymentReminderResponse {
+    message: string;
+    reminded: { at: string; by: string | null };
 }
 
 export type FreeMonthGrantStatusApi = 'awaiting_installation_payment' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled';

@@ -15,6 +15,8 @@ Route::get('payments/prepayment-offers', [PaymentController::class, 'prepaymentO
 Route::get('payments/by-others', [PaymentController::class, 'byOthers']);
 // "Not paid yet" — who has not paid this month's bill, before the next manuscript (owner, 2026-11-28).
 Route::get('payments/unpaid', [UnpaidCustomersController::class, 'index']);
+// A friendly WhatsApp payment reminder, recorded once the phone has opened it (owner, 2026-12-07).
+Route::post('payments/unpaid/{customer}/remind', [UnpaidCustomersController::class, 'remind']);
 
 // Named with an 'api.' prefix so these don't collide with the web
 // panel's identically-shaped route names — see routes/web/payments.php.

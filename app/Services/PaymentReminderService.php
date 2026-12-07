@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\BusinessTimezone;
 use App\Support\CameroonPhone;
 use App\Support\PaymentReceiptLink;
 use Illuminate\Support\Carbon;
@@ -75,6 +76,58 @@ final class PaymentReminderService
         $lines[] = 'Thank you for staying connected!';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * "Not paid yet" rows (ManuscriptPreRunReviewService::unpaidForBillMonth())
+     * plus `reminded` (the last reminder about $month) and, with $withLinks,
+     * `reminder_url` (the wa.me link; null with no usable number).
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function annotate(Collection $rows, string $month, bool $withLinks): Collection
+    {
+        $customers = Customer::query()->whereIn('uuid', $rows->pluck('uuid'))->get(['id', 'uuid', 'name', 'phone', 'branch_id'])->keyBy('uuid');
+        $reminded = $this->lastReminders($customers->pluck('id')->all(), $month);
+
+        return $rows->map(function (array $row) use ($customers, $reminded, $month, $withLinks): array {
+            $customer = $customers->get($row['uuid']);
+
+            return [
+                ...$row,
+                'reminded' => $customer !== null ? $reminded->get($customer->id) : null,
+                'reminder_url' => $withLinks && $customer !== null
+                    ? $this->whatsappLink($customer, $this->compose($customer, $month, $row['owed'], $row['paid_amount'] ?? '0.00', $row['amount_due'] !== null))
+                    : null,
+            ];
+        })->values();
+    }
+
+    /**
+     * Records the reminder the caller has just opened in WhatsApp, rebuilt
+     * from the live list (never the caller's text). Null when $customer owes
+     * nothing on the current month's bill.
+     *
+     * @param  int|list<int>|null  $zoneIds  the sender's zones when the customer has none
+     */
+    public function send(Customer $customer, User $sentBy, int|array|null $zoneIds): ?Message
+    {
+        $month = BusinessTimezone::currentPeriod();
+        $result = app(ManuscriptPreRunReviewService::class)
+            ->unpaidForBillMonth($month, $customer->zone_id !== null ? [$customer->zone_id] : $zoneIds);
+        $row = collect([...$result['unpaid'], ...$result['owing']])->firstWhere('uuid', $customer->uuid);
+
+        if ($row === null) {
+            return null;
+        }
+
+        return $this->record(
+            $customer,
+            $month,
+            $this->compose($customer, $month, $row['owed'], $row['paid_amount'] ?? '0.00', $row['amount_due'] !== null),
+            $sentBy,
+        );
     }
 
     /** wa.me link pre-filled with $message, or null when the customer has no usable WhatsApp number. */

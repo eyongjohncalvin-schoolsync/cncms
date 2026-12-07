@@ -187,6 +187,40 @@ class PaymentReminderTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('canRemind', false));
     }
 
+    public function test_the_phone_gets_the_reminder_link_and_records_the_send(): void
+    {
+        $customer = $this->billed('2500');
+        $token = $this->tokenForRole('admin');
+
+        $response = $this->withToken($token)->getJson('/api/v1/payments/unpaid?zone_uuid='.$this->zone->uuid)
+            ->assertOk()
+            ->assertJsonPath('can_remind', true);
+        $row = collect($response->json('unpaid'))->firstWhere('uuid', $customer->uuid);
+        $this->assertStringStartsWith('https://wa.me/237677123456?text=', $row['reminder_url']);
+        $this->assertNull($row['reminded']);
+        $this->assertSame([], $response->json('owing'));
+
+        $this->withToken($token)->postJson("/api/v1/payments/unpaid/{$customer->uuid}/remind")
+            ->assertOk()
+            ->assertJsonStructure(['message', 'reminded' => ['at', 'by']]);
+
+        $this->assertSame('2026-12', Message::query()->where('customer_id', $customer->id)->sole()->period);
+
+        $again = $this->withToken($token)->getJson('/api/v1/payments/unpaid?zone_uuid='.$this->zone->uuid)->assertOk();
+        $this->assertNotNull(collect($again->json('unpaid'))->firstWhere('uuid', $customer->uuid)['reminded']);
+    }
+
+    public function test_the_phone_cannot_remind_a_customer_who_owes_nothing_or_without_the_permission(): void
+    {
+        $paid = $this->billed('2500');
+        PaymentFactory::new()->create(['customer_id' => $paid->id, 'amount' => 2500, 'verification_status' => 'verified', 'processed_period' => null]);
+
+        $this->withToken($this->tokenForRole('admin'))->postJson("/api/v1/payments/unpaid/{$paid->uuid}/remind")->assertStatus(422);
+        $this->withToken($this->tokenForRole('worker'))->postJson("/api/v1/payments/unpaid/{$this->billed('2500')->uuid}/remind")->assertForbidden();
+
+        $this->assertSame(0, Message::query()->where('type', PaymentReminderService::TYPE)->count());
+    }
+
     public function test_only_roles_allowed_to_send_reminders_can(): void
     {
         $this->actingAsRole('worker');

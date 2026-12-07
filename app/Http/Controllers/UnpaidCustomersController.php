@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Zone;
 use App\Services\ManuscriptPreRunReviewService;
@@ -71,12 +70,7 @@ class UnpaidCustomersController extends Controller
         // Reminders about this month's bill (owner, 2026-12-07) — only for
         // the month still open, to customers still owing something.
         $canRemind = $month === $currentMonth && $tab !== 'pending' && $this->context->can('payments.send_reminder');
-        $customersByUuid = Customer::query()->whereIn('uuid', $rows->pluck('uuid'))->get(['id', 'uuid', 'name', 'phone', 'branch_id'])->keyBy('uuid');
-        $reminded = $this->reminders->lastReminders($customersByUuid->pluck('id')->all(), $month);
-        $rows = $rows->map(fn (array $row): array => [
-            ...$row,
-            'reminded' => $reminded->get($customersByUuid->get($row['uuid'])?->id),
-        ]);
+        $rows = $this->reminders->annotate($rows, $month, withLinks: false);
 
         if ($notReminded) {
             $rows = $rows->filter(fn (array $row): bool => $row['reminded'] === null);
@@ -90,18 +84,7 @@ class UnpaidCustomersController extends Controller
         $page = max(1, $request->integer('page', 1));
         $paginator = new LengthAwarePaginator(
             // The WhatsApp link only for the rows on screen (it is a full message each).
-            $rows->forPage($page, self::PER_PAGE)->map(function (array $row) use ($canRemind, $customersByUuid, $month): array {
-                $customer = $customersByUuid->get($row['uuid']);
-
-                return [
-                    ...$row,
-                    'reminder_url' => $canRemind && $customer !== null
-                        ? $this->reminders->whatsappLink($customer, $this->reminders->compose(
-                            $customer, $month, $row['owed'], $row['paid_amount'] ?? '0.00', $row['amount_due'] !== null,
-                        ))
-                        : null,
-                ];
-            })->values(),
+            $this->reminders->annotate($rows->forPage($page, self::PER_PAGE), $month, withLinks: $canRemind),
             $rows->count(),
             self::PER_PAGE,
             $page,

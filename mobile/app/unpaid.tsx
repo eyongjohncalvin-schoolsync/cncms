@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { fetchUnpaidCustomers } from '../src/api/unpaid';
+import { fetchUnpaidCustomers, recordPaymentReminder } from '../src/api/unpaid';
 import { isNetworkError, extractErrorMessage } from '../src/api/client';
 import { getSyncState, subscribeSyncState } from '../src/sync/syncStore';
 import { Card } from '../src/components/ui/Card';
@@ -13,12 +13,16 @@ import { formatFcfa } from '../src/utils/format';
 import type { UnpaidCustomerApi, UnpaidCustomersResponse } from '../src/types/api';
 
 type Phase = 'loading' | 'offline' | 'error' | 'ready';
-type Tab = 'unpaid' | 'pending';
+type Tab = 'unpaid' | 'owing' | 'pending';
 
 function monthLabel(month: string): string {
     const [year, monthNumber] = month.split('-').map(Number);
 
     return new Date(year, monthNumber - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}
+
+function reminderDate(at: string): string {
+    return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function shiftMonth(month: string, by: number): string {
@@ -48,6 +52,8 @@ export default function UnpaidScreen() {
     const [month, setMonth] = useState<string | undefined>(undefined);
     const [tab, setTab] = useState<Tab>('unpaid');
     const [search, setSearch] = useState('');
+    const [notRemindedOnly, setNotRemindedOnly] = useState(false);
+    const [reminding, setReminding] = useState<string | null>(null);
     const phaseRef = useRef<Phase>('loading');
 
     const load = useCallback((wanted?: string) => {
@@ -94,7 +100,8 @@ export default function UnpaidScreen() {
     );
 
     const rows = useMemo(() => {
-        const list = result ? result[tab] : [];
+        const all = result ? (result[tab] ?? []) : [];
+        const list = notRemindedOnly && tab !== 'pending' ? all.filter((row) => !row.reminded) : all;
         const needle = search.trim().toLowerCase();
 
         if (needle === '') {
@@ -102,10 +109,41 @@ export default function UnpaidScreen() {
         }
 
         return list.filter((row) => `${row.name} ${row.phone ?? ''} ${row.account_code}`.toLowerCase().includes(needle));
-    }, [result, tab, search]);
+    }, [result, tab, search, notRemindedOnly]);
+
+    /**
+     * Payment reminder (owner, 2026-12-07): opens WhatsApp with the friendly
+     * message the server wrote, then records it so the office sees who was
+     * reminded, when, and by whom.
+     */
+    async function remind(item: UnpaidCustomerApi) {
+        if (!item.reminder_url || reminding !== null) {
+            return;
+        }
+
+        setReminding(item.uuid);
+
+        try {
+            await Linking.openURL(item.reminder_url);
+            const response = await recordPaymentReminder(item.uuid);
+            const mark = (row: UnpaidCustomerApi): UnpaidCustomerApi => (row.uuid === item.uuid ? { ...row, reminded: response.reminded } : row);
+
+            setResult((current) => (current === null ? current : { ...current, unpaid: current.unpaid.map(mark), owing: current.owing?.map(mark) }));
+        } catch (error) {
+            Alert.alert("Couldn't record the reminder", extractErrorMessage(error, 'Check your connection and try again.'));
+        } finally {
+            setReminding(null);
+        }
+    }
 
     function renderItem({ item }: { item: UnpaidCustomerApi }) {
-        const amount = tab === 'pending' ? Number(item.pending_amount ?? 0) : Number(item.amount_due ?? item.bill);
+        const amount =
+            tab === 'pending'
+                ? Number(item.pending_amount ?? 0)
+                : tab === 'owing'
+                  ? Number(item.owed ?? 0)
+                  : Number(item.amount_due ?? item.bill);
+        const canRemind = Boolean(result?.can_remind) && tab !== 'pending';
 
         return (
             <Card onPress={() => router.push(`/(tabs)/customers/${item.uuid}`)} style={styles.row}>
@@ -127,8 +165,34 @@ export default function UnpaidScreen() {
                 <Text style={styles.meta}>
                     {tab === 'pending'
                         ? 'Recorded, waiting for verification'
-                        : `Last paid: ${item.last_payment_date ?? 'never'}`}
+                        : tab === 'owing'
+                          ? `Paid ${formatFcfa(Number(item.paid_amount ?? 0))} · still owes ${formatFcfa(amount)}`
+                          : `Last paid: ${item.last_payment_date ?? 'never'}`}
                 </Text>
+                {tab !== 'pending' && item.reminded ? (
+                    <Text style={styles.reminded}>
+                        Reminded {reminderDate(item.reminded.at)}
+                        {item.reminded.by ? ` by ${item.reminded.by}` : ''}
+                    </Text>
+                ) : null}
+                {canRemind ? (
+                    item.reminder_url ? (
+                        <Pressable
+                            onPress={() => void remind(item)}
+                            disabled={reminding !== null}
+                            style={[styles.remindButton, reminding !== null && styles.remindButtonBusy]}
+                            hitSlop={6}
+                        >
+                            {reminding === item.uuid ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                                <Text style={styles.remindText}>{item.reminded ? 'Remind again on WhatsApp' : 'Remind on WhatsApp'}</Text>
+                            )}
+                        </Pressable>
+                    ) : (
+                        <Text style={styles.meta}>No WhatsApp number</Text>
+                    )
+                ) : null}
             </Card>
         );
     }
@@ -189,16 +253,35 @@ export default function UnpaidScreen() {
                     <Pressable onPress={() => setTab('unpaid')} style={[styles.tab, tab === 'unpaid' && styles.tabActive]}>
                         <Text style={[styles.tabText, tab === 'unpaid' && styles.tabTextActive]}>Not paid ({result.summary.unpaid_count})</Text>
                     </Pressable>
+                    <Pressable onPress={() => setTab('owing')} style={[styles.tab, tab === 'owing' && styles.tabActive]}>
+                        <Text style={[styles.tabText, tab === 'owing' && styles.tabTextActive]}>Still owing ({result.summary.owing_count ?? 0})</Text>
+                    </Pressable>
                     <Pressable onPress={() => setTab('pending')} style={[styles.tab, tab === 'pending' && styles.tabActive]}>
                         <Text style={[styles.tabText, tab === 'pending' && styles.tabTextActive]}>Waiting verification ({result.summary.pending_count})</Text>
                     </Pressable>
                 </View>
+                {tab !== 'pending' ? (
+                    <Pressable onPress={() => setNotRemindedOnly((value) => !value)} style={styles.filterRow} hitSlop={6}>
+                        <View style={[styles.checkbox, notRemindedOnly && styles.checkboxOn]}>
+                            {notRemindedOnly ? <Text style={styles.checkmark}>✓</Text> : null}
+                        </View>
+                        <Text style={styles.filterText}>Not reminded yet</Text>
+                    </Pressable>
+                ) : null}
                 <TextInput placeholder="Search name, phone or account" value={search} onChangeText={setSearch} autoCorrect={false} />
             </View>
 
             {rows.length === 0 ? (
                 <EmptyState
-                    title={tab === 'unpaid' ? 'Everyone has paid' : 'Nothing waiting for verification'}
+                    title={
+                        tab === 'pending'
+                            ? 'Nothing waiting for verification'
+                            : notRemindedOnly
+                              ? 'Everyone here has been reminded'
+                              : tab === 'owing'
+                                ? 'Nobody paid only part of the bill'
+                                : 'Everyone has paid'
+                    }
                     subtitle={search.trim() !== '' ? 'No customer matches your search.' : undefined}
                 />
             ) : (
@@ -230,4 +313,22 @@ const styles = StyleSheet.create({
     amountPending: { fontSize: fontSize.md, fontWeight: '800', color: colors.textSecondary },
     meta: { fontSize: fontSize.xs, color: colors.textSecondary },
     phone: { fontSize: fontSize.sm, color: colors.accent.home, fontWeight: '600' },
+    reminded: { fontSize: fontSize.xs, color: colors.textSecondary, fontStyle: 'italic' },
+    remindButton: {
+        marginTop: spacing.xs,
+        alignSelf: 'flex-start',
+        backgroundColor: colors.whatsapp,
+        borderRadius: 8,
+        paddingVertical: spacing.xs,
+        paddingHorizontal: spacing.md,
+        minHeight: 32,
+        justifyContent: 'center',
+    },
+    remindButtonBusy: { opacity: 0.6 },
+    remindText: { color: '#FFFFFF', fontSize: fontSize.sm, fontWeight: '700' },
+    filterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    checkboxOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
+    checkmark: { color: colors.background, fontSize: 13, fontWeight: '800' },
+    filterText: { fontSize: fontSize.sm, color: colors.textPrimary },
 });
