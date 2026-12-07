@@ -13,6 +13,7 @@ export type InboxSeverity = 'now' | 'today' | 'fyi';
 export type InboxItemType =
     | 'voucher'
     | 'arrears_adjustment'
+    | 'bill_cancellation'
     | 'reversal_request'
     | 'complaint'
     | 'cash_alerts'
@@ -82,6 +83,15 @@ export function approveArrearsAdjustment(uuid: string): Done {
 
 export function rejectArrearsAdjustment(uuid: string, reason: string): Done {
     return post(`/inbox/arrears-adjustments/${uuid}/reject`, { rejection_reason: reason });
+}
+
+/** A bill sent by mistake (owner, 2026-12-07); above the threshold it then needs a second approver. */
+export function approveBillCancellation(uuid: string): Done {
+    return post(`/inbox/bill-cancellations/${uuid}/approve`);
+}
+
+export function rejectBillCancellation(uuid: string, reason: string): Done {
+    return post(`/inbox/bill-cancellations/${uuid}/reject`, { reason });
 }
 
 export function reversePayment(requestUuid: string, reason: string, refund: boolean): Done {

@@ -8,11 +8,14 @@ use App\DataTransferObjects\RejectArrearsAdjustmentData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApproveArrearsAdjustmentRequest;
 use App\Http\Requests\RejectArrearsAdjustmentRequest;
+use App\Http\Requests\RejectBillCancellationRequest;
 use App\Models\ArrearsAdjustment;
+use App\Models\BillCancellation;
 use App\Models\Complaint;
 use App\Models\PaymentReversalRequest;
 use App\Models\Voucher;
 use App\Services\ArrearsAdjustmentService;
+use App\Services\BillCancellationService;
 use App\Services\ManagerInboxService;
 use App\Services\PaymentReversalRequestService;
 use App\Services\PaymentVerificationService;
@@ -85,6 +88,29 @@ class InboxController extends Controller
         $adjustments->reject($arrearsAdjustment, RejectArrearsAdjustmentData::fromArray($request->validated()));
 
         return $this->done('Arrears adjustment rejected.');
+    }
+
+    /**
+     * A bill sent by mistake (owner, 2026-12-07) — the web's
+     * BillCancellationController::approve() rule: above the threshold a
+     * second approver must approve too.
+     */
+    public function approveBillCancellation(Request $request, BillCancellation $billCancellation, BillCancellationService $cancellations): JsonResponse
+    {
+        $this->authorize('approve', $billCancellation);
+
+        $cancellation = $cancellations->approve($billCancellation, $request->user());
+
+        return $this->done($cancellation->status === BillCancellation::STATUS_PENDING_SECOND_APPROVAL
+            ? 'First approval recorded — above the threshold, a second approver must approve it too.'
+            : 'Bill cancelled. The bill is worked out again; a bill already sent goes back on the list to send.');
+    }
+
+    public function rejectBillCancellation(RejectBillCancellationRequest $request, BillCancellation $billCancellation, BillCancellationService $cancellations): JsonResponse
+    {
+        $cancellations->reject($billCancellation, $request->user(), $request->validated('reason'));
+
+        return $this->done('Bill cancellation rejected.');
     }
 
     /**

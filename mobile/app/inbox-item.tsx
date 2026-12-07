@@ -9,11 +9,13 @@ import { EmptyState } from '../src/components/ui/EmptyState';
 import { getInboxState, refreshInbox, removeInboxItem, subscribeInboxState } from '../src/inbox/inboxStore';
 import {
     approveArrearsAdjustment,
+    approveBillCancellation,
     approveVoucher,
     assignComplaint,
     declineReversal,
     fetchTechnicians,
     rejectArrearsAdjustment,
+    rejectBillCancellation,
     rejectVoucher,
     reversePayment,
     type InboxItem,
@@ -34,6 +36,7 @@ interface PendingDecision {
 const TYPE_LABEL: Record<string, string> = {
     voucher: 'Voucher',
     arrears_adjustment: 'Arrears adjustment',
+    bill_cancellation: 'Bill cancellation',
     reversal_request: 'Payment reversal request',
     complaint: 'Complaint',
 };
@@ -218,6 +221,16 @@ export default function InboxItemScreen() {
                                 <HoldButton title={`Hold to approve · ${formatFcfa(Math.abs(amount!))}`} style={styles.full} onConfirm={() => start({ label: 'Approving', run: () => approveArrearsAdjustment(uuid) })} />
                             ) : (
                                 <Button title="Approve" fullWidth={false} style={styles.half} onPress={() => start({ label: 'Approving', run: () => approveArrearsAdjustment(uuid) })} />
+                            )}
+                        </>
+                    ) : null}
+                    {item.type === 'bill_cancellation' ? (
+                        <>
+                            <Button title="Reject" variant="dangerOutline" fullWidth={false} style={styles.half} onPress={() => (reason ? start({ label: 'Rejecting', run: () => rejectBillCancellation(uuid, reason) }) : needsText('the reason'))} />
+                            {big ? (
+                                <HoldButton title={`Hold to cancel the bill · ${formatFcfa(Math.abs(amount!))}`} style={styles.full} onConfirm={() => start({ label: 'Approving', run: () => approveBillCancellation(uuid) })} />
+                            ) : (
+                                <Button title="Approve" fullWidth={false} style={styles.half} onPress={() => start({ label: 'Approving', run: () => approveBillCancellation(uuid) })} />
                             )}
                         </>
                     ) : null}

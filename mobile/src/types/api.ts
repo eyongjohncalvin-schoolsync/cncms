@@ -1216,3 +1216,47 @@ export interface MissingPhoneResponse {
     zones: MissingPhoneZoneCountApi[];
     customers: MissingPhoneCustomerApi[];
 }
+
+export type BillCancellationStatusApi = 'pending_approval' | 'pending_second_approval' | 'approved' | 'rejected';
+
+/** One bill cancellation request (owner, 2026-12-06) — App\Services\BillCancellationService::row(). */
+export interface BillCancellationApi {
+    uuid: string;
+    from_period: string;
+    to_period: string;
+    /** "Dec 2026" or "Dec 2026 – Jan 2027". */
+    months_label: string;
+    /** Whole-bill cancellation: the month billing starts again. */
+    billed_from: string | null;
+    full: boolean;
+    /** Partial: what is taken off the month; null for a whole bill. */
+    amount: string | null;
+    total: string;
+    reason: string;
+    status: BillCancellationStatusApi;
+    requested_by_name: string | null;
+    approved_by_name: string | null;
+    second_approved_by_name: string | null;
+    rejected_by_name: string | null;
+    rejection_reason: string | null;
+    created_at: string | null;
+    can_decide: boolean;
+}
+
+/** GET /api/v1/customers/{uuid}/bill-cancellations — BillCancellationService::forCustomer(). */
+export interface CustomerBillCancellationsApi {
+    can_request: boolean;
+    /** The open months (current first) with what each charges. */
+    months: { period: string; label: string; charge: string; generated: boolean }[];
+    /** Above this total a second approver must approve too. */
+    second_approval_above: string;
+    cancellations: BillCancellationApi[];
+}
+
+export interface RequestBillCancellationPayload {
+    type: 'full' | 'partial';
+    from_period: string;
+    to_period?: string;
+    amount?: number;
+    reason: string;
+}

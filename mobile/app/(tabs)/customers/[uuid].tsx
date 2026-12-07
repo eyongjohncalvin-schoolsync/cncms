@@ -378,6 +378,16 @@ export default function CustomerDetailScreen() {
                     />
                 ) : null}
 
+                {/* Bill cancellations — a bill sent by mistake, asked here and approved from the inbox (online; owner, 2026-12-07). */}
+                {can('bills.cancel_request') || can('bills.cancel_approve') || can('bills.cancel_approve_final') ? (
+                    <Button
+                        title="Bill cancellations"
+                        variant="secondary"
+                        onPress={() => router.push(`/bill-cancellations/${uuid}`)}
+                        style={styles.arrearsButton}
+                    />
+                ) : null}
+
                 {canDisconnect ? (
                     <Button
                         title="Disconnect this customer"

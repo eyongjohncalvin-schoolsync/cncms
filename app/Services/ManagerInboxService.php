@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ArrearsAdjustment;
+use App\Models\BillCancellation;
 use App\Models\CashTransfer;
 use App\Models\Complaint;
 use App\Models\OpeningBalanceBatch;
@@ -49,6 +50,7 @@ class ManagerInboxService
             ...$this->vouchersFor($user, $context),
             ...$this->complaintsFor($context),
             ...$this->arrearsFor($user),
+            ...$this->billCancellationsFor($user),
             ...$this->reversalsFor($user, $context),
             ...$this->countsFor($user, $context),
         ];
@@ -145,6 +147,39 @@ class ManagerInboxService
                 $adjustment->created_at,
                 ['approve', 'reject'],
                 '/arrears-adjustments',
+            ))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Bills to cancel (owner, 2026-12-07), for whoever may approve each one
+     * now — never its own asker (BillCancellationPolicy).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function billCancellationsFor(User $user): array
+    {
+        return BillCancellation::query()
+            ->whereIn('status', BillCancellation::OPEN_STATUSES)
+            ->with(['customer:id,name', 'requestedBy:id,name'])
+            ->latest('id')
+            ->limit(self::LIMIT)
+            ->get()
+            ->filter(fn (BillCancellation $cancellation) => $user->can('approve', $cancellation))
+            ->map(fn (BillCancellation $cancellation) => $this->item(
+                'bill_cancellation',
+                $cancellation->uuid,
+                ($cancellation->status === BillCancellation::STATUS_PENDING_SECOND_APPROVAL ? 'Second approval: cancel bill of ' : 'Cancel bill: ')
+                    .($cancellation->customer?->name ?? 'customer'),
+                BillCancellationService::rangeLabel($cancellation->from_period, $cancellation->to_period)
+                    .($cancellation->isFull() ? ' · whole bill' : ' · part of the bill')
+                    .' · '.($cancellation->requestedBy?->name ?? 'someone').': '.$cancellation->reason,
+                (string) $cancellation->total,
+                'today',
+                $cancellation->created_at,
+                ['approve', 'reject'],
+                '/bill-cancellations',
             ))
             ->values()
             ->all();

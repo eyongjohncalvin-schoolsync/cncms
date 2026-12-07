@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\BillCancellationController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\FreeMonthGrantController;
 use App\Http\Controllers\Api\MissingPhoneController;
@@ -33,3 +34,6 @@ Route::patch('customers/{customer}/reconnect', [CustomerController::class, 'reco
 // Free months: the list, and cancelling months given by mistake (owner, 2026-11-28).
 Route::get('customers/{customer}/free-months', [FreeMonthGrantController::class, 'index']);
 Route::post('free-months/{freeMonthGrant}/cancel', [FreeMonthGrantController::class, 'cancel']);
+// Bill cancellations (owner, 2026-12-07): the list and the request; decided from the inbox.
+Route::get('customers/{customer}/bill-cancellations', [BillCancellationController::class, 'index']);
+Route::post('customers/{customer}/bill-cancellations', [BillCancellationController::class, 'store']);
