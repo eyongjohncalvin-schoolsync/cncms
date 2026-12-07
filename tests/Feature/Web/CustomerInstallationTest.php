@@ -216,7 +216,8 @@ class CustomerInstallationTest extends TestCase
         $this->post("/arrears-adjustments/{$adjustment->uuid}/approve")->assertSessionHasNoErrors();
         $october = Manuscript::query()->where('customer_id', $customer->id)->where('period', '2026-10')->firstOrFail();
         $this->assertSame('2500.00', (string) $october->bill, 'October is billed as usual…');
-        $this->assertSame('5000.00', (string) $october->total_arrears, '…plus the 2,500 for September.');
+        $this->assertSame('2500.00', (string) $october->total_arrears, '…plus the 2,500 for September (the first bill itself is not owed twice).');
+        $this->assertSame('5000.00', (string) $october->total_bill);
     }
 
     public function test_charging_every_month_since_connection_ends_the_free_months(): void
@@ -243,7 +244,8 @@ class CustomerInstallationTest extends TestCase
         $this->assertSame(2, $grant->fresh()->months, 'Aug–Sep used; October is no longer free.');
         $october = Manuscript::query()->where('customer_id', $customer->id)->where('period', '2026-10')->firstOrFail();
         $this->assertSame('2500.00', (string) $october->bill, 'October is billed now…');
-        $this->assertSame('7500.00', (string) $october->total_arrears, '…plus Aug–Sep (5,000) as old debt.');
+        $this->assertSame('5000.00', (string) $october->total_arrears, '…plus Aug–Sep (5,000) as old debt.');
+        $this->assertSame('7500.00', (string) $october->total_bill);
     }
 
     /**

@@ -215,10 +215,16 @@ final class ManuscriptCalculator
         // A month whose whole bill was cancelled counts as covered too
         // (owner, 2026-12-06): a customer told "your bill starts in
         // January" gets January's bill once, as after free months.
-        $justUncovered = ! $isFirstRun && (
+        // A new customer's first billed month is billed once too (owner,
+        // 2026-12-07, replacing D18): nothing was owed before it, so a
+        // payment for it pays that month — never "owed + the bill on top".
+        $newCustomer = $freeMonths->billingStartsPeriod !== null
+            && $freeMonths->billingStartsPeriod !== FreeMonthPlan::NOT_ACTIVATED;
+        $justUncovered = $isFirstRun ? $newCustomer : (
             (bool) $previousManuscript->covered
             || ($hasPlan && $freeMonths->isFullyFree((string) $previousManuscript->period, $fullBill))
             || ($hasPlan && $freeMonths->isFullyCancelled((string) $previousManuscript->period, $fullBill))
+            || ($newCustomer && $freeMonths->beforeBillingStarts((string) $previousManuscript->period))
         );
 
         // Before the installation month nothing is billed at all — like a

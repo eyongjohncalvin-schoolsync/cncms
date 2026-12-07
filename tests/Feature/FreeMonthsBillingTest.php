@@ -245,6 +245,47 @@ class FreeMonthsBillingTest extends TestCase
         $this->assertSame('0.00', $january->totalArrears, 'nothing owed');
     }
 
+    public function test_a_new_customers_first_bill_with_no_free_month_is_the_bill_once(): void
+    {
+        // Owner, 2026-12-07: registered with the installation month billed
+        // (no free month) — the first bill is the bill, nothing owed; the
+        // next month is like everyone's.
+        $customer = $this->customer(['tv'], billingStarts: '2026-12');
+
+        $december = $this->runMonth($customer, '2026-12');
+        $this->assertSame('2500.00', $december->totalBill, 'the bill once');
+        $this->assertSame('0.00', $december->totalArrears, 'nothing owed before the first bill');
+
+        $january = $this->runMonth($customer, '2027-01');
+        $this->assertSame('5000.00', $january->totalBill, 'December unpaid + January');
+    }
+
+    public function test_a_new_customers_payment_for_the_first_bill_pays_that_month(): void
+    {
+        // Owner, 2026-12-07: paid December's bill — validating it must not
+        // push the customer's coverage a month out; January is billed as usual.
+        $customer = $this->customer(['tv'], billingStarts: '2026-12');
+
+        $this->runMonth($customer, '2026-12');
+        $this->pay($customer, '2500');
+
+        $january = $this->runMonth($customer, '2027-01');
+        $this->assertSame('2500.00', $january->totalBill, 'January only — December is paid');
+        $this->assertSame('0.00', $january->credit);
+    }
+
+    public function test_a_new_customers_first_bill_after_months_not_started_is_the_bill_once(): void
+    {
+        // A November row written before billing starts in December (registered
+        // late November): December is still the first bill, billed once.
+        $customer = $this->customer(['tv'], billingStarts: '2026-12');
+
+        $this->runMonth($customer, '2026-11');
+        $december = $this->runMonth($customer, '2026-12');
+        $this->assertSame('2500.00', $december->totalBill);
+        $this->assertSame('0.00', $december->totalArrears);
+    }
+
     public function test_one_service_coming_out_of_free_months_is_billed_once(): void
     {
         // TV free Oct–Nov, Internet billed all along. When TV's free months
@@ -364,15 +405,14 @@ class FreeMonthsBillingTest extends TestCase
         $this->assertSame('2500.00', $this->runMonth($customer, '2026-11')->bill);
     }
 
-    public function test_a_new_customer_without_free_months_is_billed_like_everyone(): void
+    public function test_a_new_customer_without_free_months_is_billed_like_everyone_after_the_first_bill(): void
     {
-        // D18: no separate rule for new customers — the first billed month
-        // follows the pay-ahead rule exactly like an existing customer's.
+        // D18 replaced (owner, 2026-12-07): the first billed month is the
+        // bill once; from the next month unpaid bills add up like everyone's.
         $new = $this->customer(billingStarts: '2026-11');
-        $existing = $this->customer(billingStarts: null);
 
-        $this->assertSame($this->runMonth($existing, '2026-11')->totalBill, $this->runMonth($new, '2026-11')->totalBill);
-        $this->assertSame($this->runMonth($existing, '2026-12')->totalBill, $this->runMonth($new, '2026-12')->totalBill);
+        $this->assertSame('2500.00', $this->runMonth($new, '2026-11')->totalBill);
+        $this->assertSame('5000.00', $this->runMonth($new, '2026-12')->totalBill, 'November unpaid + December');
     }
 
     public function test_a_fully_free_month_extends_a_legacy_prepaid_window(): void

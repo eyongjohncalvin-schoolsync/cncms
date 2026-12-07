@@ -86,6 +86,29 @@ class FreeMonthCancelTest extends TestCase
         $this->assertSame(0, bccomp((string) $november->bill, '2500', 2), 'November is billed again.');
     }
 
+    /**
+     * Owner, 2026-12-07: a customer registered this month with this month
+     * free, the free month cancelled so billing starts now. This month is
+     * their first bill: billed once — no arrears, never owed + billed.
+     */
+    public function test_cancelling_a_new_customers_only_free_month_bills_this_month_once(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-03 09:00', 'Africa/Lagos'));
+        $this->customer->update(['billing_starts_period' => '2026-12', 'connected_on' => '2026-12-02']);
+        $grant = FreeMonthGrantFactory::new()->create([
+            'customer_id' => $this->customer->id, 'start_period' => '2026-12', 'months' => 1, 'reason' => FreeMonthGrant::REASON_INSTALLATION_OFFER,
+        ]);
+        $this->assertSame(0, bccomp($this->billFor('2026-12'), '0', 2), 'December starts out free.');
+
+        $this->actAs('admin');
+        $this->post("/free-months/{$grant->uuid}/cancel", ['reason' => 'Bill should start this month'])->assertSessionHasNoErrors();
+
+        $december = $this->customer->manuscripts()->where('period', '2026-12')->sole();
+        $this->assertSame(0, bccomp((string) $december->bill, '2500', 2), "December's charge");
+        $this->assertSame(0, bccomp((string) $december->total_arrears, '0', 2), 'A new customer owes nothing before their first bill');
+        $this->assertSame(0, bccomp((string) $december->total_bill, '2500', 2), 'The first bill is the bill once');
+    }
+
     public function test_months_that_have_not_started_are_cancelled_entirely(): void
     {
         $grant = $this->grant('2027-01', 2);
