@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Billing;
 
+use App\Models\BillCancellation;
 use App\Models\Customer;
 use App\Models\FreeMonthGrant;
 use Illuminate\Support\Collection;
@@ -46,11 +47,14 @@ final readonly class FreeMonthPlan
      * @param  array<int, string>  $servicePrices  service id => what that service (its base row plus
      *                                             any options) costs the customer each month
      * @param  list<array{service_id: ?int, start: string, end: string}>  $windows  approved grants
+     * @param  list<array{start: string, end: string, amount: ?string}>  $cancellations  approved bill
+     *                                                                                   cancellations (App\Models\BillCancellation): amount per month, null = the whole bill
      */
     public function __construct(
         public ?string $billingStartsPeriod = null,
         public array $servicePrices = [],
         public array $windows = [],
+        public array $cancellations = [],
     ) {}
 
     public static function none(): self
@@ -91,6 +95,12 @@ final readonly class FreeMonthPlan
             ->get()
             ->groupBy('customer_id');
 
+        $cancellationsByCustomer = BillCancellation::query()
+            ->approved()
+            ->whereIn('customer_id', $customerIds)
+            ->get(['customer_id', 'from_period', 'to_period', 'amount'])
+            ->groupBy('customer_id');
+
         $plans = [];
 
         foreach ($customers as $customer) {
@@ -107,16 +117,24 @@ final readonly class FreeMonthPlan
                     ])
                     ->values()
                     ->all(),
+                cancellations: $cancellationsByCustomer->get($customer->id, new Collection)
+                    ->map(fn (BillCancellation $cancellation): array => [
+                        'start' => (string) $cancellation->from_period,
+                        'end' => (string) $cancellation->to_period,
+                        'amount' => $cancellation->amount === null ? null : bcadd((string) $cancellation->amount, '0', self::SCALE),
+                    ])
+                    ->values()
+                    ->all(),
             );
         }
 
         return $plans;
     }
 
-    /** True when no free months and no installation month affect billing. */
+    /** True when no free months, installation month or bill cancellation affect billing. */
     public function isEmpty(): bool
     {
-        return $this->billingStartsPeriod === null && $this->windows === [];
+        return $this->billingStartsPeriod === null && $this->windows === [] && $this->cancellations === [];
     }
 
     public function beforeBillingStarts(string $period): bool
@@ -204,6 +222,49 @@ final readonly class FreeMonthPlan
      */
     public function charge(string $period, string $fullBill, array $coveredServiceIds = []): string
     {
+        $charge = $this->chargeBeforeCancellation($period, $fullBill, $coveredServiceIds);
+
+        return bcsub($charge, $this->cancelledFrom($period, $charge), self::SCALE);
+    }
+
+    /**
+     * What a bill cancellation takes off this month's charge
+     * (App\Models\BillCancellation) — never more than is charged.
+     *
+     * @param  list<int>  $coveredServiceIds
+     */
+    public function cancelledValue(string $period, string $fullBill, array $coveredServiceIds = []): string
+    {
+        return $this->cancelledFrom($period, $this->chargeBeforeCancellation($period, $fullBill, $coveredServiceIds));
+    }
+
+    /** A whole-bill cancellation covers this month. */
+    public function hasFullCancellation(string $period): bool
+    {
+        foreach ($this->cancellations as $cancellation) {
+            if ($cancellation['amount'] === null && $cancellation['start'] <= $period && $period <= $cancellation['end']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Nothing charged this month because its bill was cancelled (not because it is free). */
+    public function isFullyCancelled(string $period, string $fullBill, array $coveredServiceIds = []): bool
+    {
+        return bccomp($this->cancelledValue($period, $fullBill, $coveredServiceIds), '0', self::SCALE) > 0
+            && bccomp($this->charge($period, $fullBill, $coveredServiceIds), '0', self::SCALE) === 0;
+    }
+
+    /**
+     * The bill less its free services and services paid upfront — before
+     * any bill cancellation.
+     *
+     * @param  list<int>  $coveredServiceIds
+     */
+    private function chargeBeforeCancellation(string $period, string $fullBill, array $coveredServiceIds): string
+    {
         if ($this->beforeBillingStarts($period)) {
             return '0.00';
         }
@@ -219,12 +280,34 @@ final readonly class FreeMonthPlan
         return bccomp($charge, '0', self::SCALE) < 0 ? '0.00' : $charge;
     }
 
+    /** What the cancellations covering $period take off $charge. */
+    private function cancelledFrom(string $period, string $charge): string
+    {
+        if ($this->cancellations === [] || bccomp($charge, '0', self::SCALE) <= 0) {
+            return '0.00';
+        }
+
+        if ($this->hasFullCancellation($period)) {
+            return $charge;
+        }
+
+        $cancelled = '0.00';
+
+        foreach ($this->cancellations as $cancellation) {
+            if ($cancellation['amount'] !== null && $cancellation['start'] <= $period && $period <= $cancellation['end']) {
+                $cancelled = bcadd($cancelled, $cancellation['amount'], self::SCALE);
+            }
+        }
+
+        return bccomp($cancelled, $charge, self::SCALE) > 0 ? $charge : $cancelled;
+    }
+
     /** Nothing charged this month because of free months (not merely before billing starts). */
     public function isFullyFree(string $period, string $fullBill): bool
     {
         return ! $this->beforeBillingStarts($period)
             && bccomp($this->freeValue($period, $fullBill), '0', self::SCALE) > 0
-            && bccomp($this->charge($period, $fullBill), '0', self::SCALE) === 0;
+            && bccomp($this->chargeBeforeCancellation($period, $fullBill, []), '0', self::SCALE) === 0;
     }
 
     /** Some services free, some charged. */
@@ -266,7 +349,9 @@ final readonly class FreeMonthPlan
                 continue;
             }
 
-            $price = $this->isPartlyFree($period, $fullBill) && bccomp($charge, $rate, self::SCALE) < 0 ? $charge : $rate;
+            // A partly free or partly cancelled month costs only what is charged.
+            $reduced = $this->isPartlyFree($period, $fullBill) || bccomp($this->cancelledValue($period, $fullBill), '0', self::SCALE) > 0;
+            $price = $reduced && bccomp($charge, $rate, self::SCALE) < 0 ? $charge : $rate;
 
             if (bccomp(bcadd($cost, $price, self::SCALE), $amount, self::SCALE) > 0) {
                 break;
@@ -314,6 +399,11 @@ final readonly class FreeMonthPlan
                     $services[$serviceId]['free_from'] ??= $period;
                     $services[$serviceId]['free_until'] = $period;
 
+                    continue;
+                }
+
+                // The month's whole bill was cancelled: not billed, and no paid month used.
+                if ($this->hasFullCancellation($period)) {
                     continue;
                 }
 

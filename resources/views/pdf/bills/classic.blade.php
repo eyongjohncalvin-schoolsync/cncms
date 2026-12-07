@@ -216,6 +216,8 @@
         Amount in words: {{ \App\Support\AmountInWords::convert($manuscript->total_bill) }}
     </div>
 
+    @include('pdf.bills._correction')
+
     {{-- Installation fee still owed — its own line, never part of the
          amount due above (docs/plans/installation-and-promotions.md, D1). --}}
     @if ((float) ($installation_balance ?? 0) > 0)

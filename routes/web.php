@@ -71,6 +71,7 @@ Route::middleware(['auth', 'tenant.web', 'legal.accepted', 'throttle:web'])->gro
     require __DIR__.'/web/notifications.php';
     require __DIR__.'/web/complaints.php';
     require __DIR__.'/web/arrears-adjustments.php';
+    require __DIR__.'/web/bill-cancellations.php';
     require __DIR__.'/web/opening-balances.php';
     require __DIR__.'/web/receipt-stock.php';
     require __DIR__.'/web/cash.php';

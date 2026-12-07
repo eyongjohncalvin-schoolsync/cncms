@@ -231,6 +231,17 @@ enum Permission: string
      * nothing is free from the current month on and the bill comes back.
      */
     case CompensationCancel = 'compensation.cancel';
+
+    // ---- Bill cancellations (owner, 2026-12-06) -----------------------
+    /**
+     * Ask to cancel a customer's bill sent by mistake — the whole bill of
+     * one or more months ("bill them from January"), or part of one month.
+     */
+    case BillsCancelRequest = 'bills.cancel_request';
+    /** Approve or reject it — never whoever asked (the owner excepted). */
+    case BillsCancelApprove = 'bills.cancel_approve';
+    /** The second approval a cancellation above the arrears second-approval threshold needs. */
+    case BillsCancelApproveFinal = 'bills.cancel_approve_final';
     /**
      * Register a customer in the field, offline, with the installation (and
      * months paid upfront) money and field receipts (phase 3, D10). Only in
@@ -380,6 +391,7 @@ enum Permission: string
             'arrears' => 'Arrears adjustments',
             'installations' => 'Installations',
             'compensation' => 'Compensation & free months',
+            'bills' => 'Bill cancellations',
             'mobile' => 'Phone app',
             'dashboard' => 'Dashboard',
             'opening_balances' => 'Opening balances',

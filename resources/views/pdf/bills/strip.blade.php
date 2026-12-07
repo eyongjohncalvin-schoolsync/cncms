@@ -200,6 +200,12 @@
                 <td>Credit Balance</td>
                 <td class="bs-val">@if ($blank)<span class="bs-write">{{ $writeIn }}</span> FCFA @else{{ number_format((float) $manuscript->credit, 2) }} FCFA @endif</td>
             </tr>
+            {{-- Corrected by a bill cancellation (2026-12-06). --}}
+            @if (empty($blank) && $manuscript->isCorrected())
+                <tr>
+                    <td colspan="2" style="color: #b91c1c; font-weight: bold;">CORRECTED BILL — {{ number_format((float) $manuscript->cancelled_value, 2) }} FCFA of this month's bill was cancelled.</td>
+                </tr>
+            @endif
             {{-- Installation fee / one-off charges still owed — their own
                  lines, never part of the total due
                  (docs/plans/installation-and-promotions.md, D1). --}}

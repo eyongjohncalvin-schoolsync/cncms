@@ -204,7 +204,8 @@ class ManuscriptService
 
         return match ($delivery) {
             self::DELIVERY_NO_WHATSAPP => CameroonPhone::forWhatsapp($customer?->phone) === null,
-            self::DELIVERY_NOT_SENT => ! collect($manuscript->sent_log ?? [])
+            // Corrected by a cancellation after it was sent: send it again.
+            self::DELIVERY_NOT_SENT => $manuscript->needs_resend || ! collect($manuscript->sent_log ?? [])
                 ->contains(fn (mixed $entry): bool => is_array($entry) && ($entry['channel'] ?? null) !== SendQueueService::CHANNEL_SKIPPED),
             default => true,
         };

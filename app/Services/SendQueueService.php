@@ -89,7 +89,8 @@ class SendQueueService
         $log = $manuscript->sent_log ?? [];
         $log[] = ['channel' => $channel, 'at' => now()->toIso8601String(), 'by' => $actor?->id, 'to' => $to];
 
-        $manuscript->update(['sent_log' => $log]);
+        // Sent again after a cancellation corrected it: off the list.
+        $manuscript->update(['sent_log' => $log, 'needs_resend' => false]);
     }
 
     public function skipReceipt(PaymentReceipt $receipt, User $actor): void
@@ -122,7 +123,9 @@ class SendQueueService
 
     /**
      * Bills of the current month for active customers with something to
-     * pay (the same rule bulk bill printing uses), not yet sent.
+     * pay (the same rule bulk bill printing uses), not yet sent — and any
+     * bill a cancellation corrected after it was sent, even one with nothing
+     * left to pay, so the customer gets the corrected bill.
      */
     private function pendingBillsQuery(): Builder
     {
@@ -130,8 +133,11 @@ class SendQueueService
 
         return Manuscript::query()
             ->where('manuscripts.period', $period)
-            ->where('manuscripts.total_bill', '>', 0)
-            ->whereRaw("manuscripts.sent_log = '[]'::jsonb")
+            ->where(fn (Builder $query) => $query
+                ->where('manuscripts.needs_resend', true)
+                ->orWhere(fn (Builder $unsent) => $unsent
+                    ->where('manuscripts.total_bill', '>', 0)
+                    ->whereRaw("manuscripts.sent_log = '[]'::jsonb")))
             ->whereHas('customer', function (Builder $customer): void {
                 $customer->where('status', 'active');
                 $this->fence($customer);

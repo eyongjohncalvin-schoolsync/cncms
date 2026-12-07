@@ -519,6 +519,10 @@ export interface Manuscript {
     prepaid_months_remaining: number;
     /** Installation phase 2: foregone value of free services this month (FREE label). */
     free_value?: string;
+    /** Bill cancellations (2026-12-06): what came off this bill. */
+    cancelled_value?: string;
+    /** Corrected after it was sent: send it again. */
+    needs_resend?: boolean;
     prepaid_rate: string | null;
     period: string;
     status: CustomerStatus;
@@ -633,6 +637,7 @@ export interface CustomerManuscriptSummary {
     payment_expiration: string | null;
     prepaid_months_remaining: number;
     free_value?: string;
+    cancelled_value?: string;
     prepaid_rate: string | null;
     period: string;
 }
@@ -970,6 +975,40 @@ export interface InstallationPreview {
     duplicates: { uuid: string; name: string; phone: string | null; zone: string | null; status: string; openable?: boolean; other_branch?: boolean }[];
 }
 
+export type BillCancellationStatus = 'pending_approval' | 'pending_second_approval' | 'approved' | 'rejected';
+
+/** One bill cancellation (App\Services\BillCancellationService::row()). */
+export interface BillCancellationRow {
+    uuid: string;
+    customer: { uuid: string; name: string } | null;
+    from_period: string;
+    to_period: string;
+    months_label: string;
+    /** Whole-bill cancellations: the first month billed again. */
+    billed_from: string | null;
+    full: boolean;
+    amount: string | null;
+    total: string;
+    reason: string;
+    status: BillCancellationStatus;
+    requested_by_name: string | null;
+    approved_by_name: string | null;
+    second_approved_by_name: string | null;
+    rejected_by_name: string | null;
+    rejection_reason: string | null;
+    created_at: string | null;
+    can_decide: boolean;
+}
+
+export interface CustomerBillCancellations {
+    can_request: boolean;
+    /** The open months, current first, with what each charges before any cancellation. */
+    months: { period: string; label: string; charge: string; generated: boolean }[];
+    /** Above this total a second, final approver is needed. */
+    second_approval_above: string;
+    cancellations: BillCancellationRow[];
+}
+
 export interface CustomerDetail extends Customer {
     description: string | null;
     created_at: string | null;
@@ -982,6 +1021,8 @@ export interface CustomerDetail extends Customer {
     /** Free months (installation offer / compensation) and the coverage line. */
     free_months?: CustomerFreeMonths;
     coverage?: CustomerCoverage;
+    /** Cancelling a bill sent by mistake — null for someone who neither asks for nor decides them. */
+    bill_cancellations?: CustomerBillCancellations | null;
     /** The field registration this customer came from, if an agent registered them offline (phase 3). */
     field_installation?: FieldInstallationDetail | null;
     /** Gates the "Export full record" header control — `customers.export_record`,

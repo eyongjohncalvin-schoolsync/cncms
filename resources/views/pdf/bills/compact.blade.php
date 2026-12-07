@@ -210,6 +210,8 @@
         </table>
     </div>
 
+    @include('pdf.bills._correction')
+
     {{-- Installation fee still owed — its own line, never part of the
          total due (docs/plans/installation-and-promotions.md, D1). --}}
     @if ((float) ($installation_balance ?? 0) > 0)

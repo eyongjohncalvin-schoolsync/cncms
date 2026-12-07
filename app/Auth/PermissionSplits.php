@@ -40,6 +40,11 @@ final class PermissionSplits
         'payments.view_unpaid' => ['manuscripts.view'],
         // Cancelling free months given by mistake (2026-11-28): those who approve them.
         'compensation.cancel' => ['compensation.approve'],
+        // Cancelling a bill sent by mistake (2026-12-06): those who give free
+        // months ask and approve; the second approval is arrears' final one.
+        'bills.cancel_request' => ['compensation.request'],
+        'bills.cancel_approve' => ['compensation.approve'],
+        'bills.cancel_approve_final' => ['arrears.approve_final'],
     ];
 
     /**

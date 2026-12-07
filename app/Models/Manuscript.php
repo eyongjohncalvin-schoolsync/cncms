@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['customer_id', 'bill', 'total_arrears', 'credit', 'total_bill', 'payment_expiration', 'prepaid_months_remaining', 'prepaid_rate', 'free_value', 'service_prepaid', 'covered', 'covered_services', 'period', 'command_run_id', 'opening_balance_batch_id', 'sent_log'])]
+#[Fillable(['customer_id', 'bill', 'total_arrears', 'credit', 'total_bill', 'payment_expiration', 'prepaid_months_remaining', 'prepaid_rate', 'free_value', 'service_prepaid', 'covered', 'covered_services', 'period', 'command_run_id', 'opening_balance_batch_id', 'sent_log', 'cancelled_value', 'needs_resend'])]
 #[RouteKey('uuid')]
 class Manuscript extends Model
 {
@@ -57,6 +57,8 @@ class Manuscript extends Model
             'prepaid_months_remaining' => 'integer',
             'prepaid_rate' => 'decimal:2',
             'free_value' => 'decimal:2',
+            'cancelled_value' => 'decimal:2',
+            'needs_resend' => 'boolean',
             'service_prepaid' => 'array',
             'sent_log' => 'array',
             // `date:Y-m-d`, not bare `date`: the bare cast serializes to a
@@ -95,6 +97,11 @@ class Manuscript extends Model
             return 'FREE';
         }
 
+        // The month's whole bill was cancelled (App\Models\BillCancellation).
+        if ($this->isCancelledMonth()) {
+            return 'CANCELLED';
+        }
+
         if ($this->payment_expiration !== null) {
             return $this->payment_expiration->format('M y');
         }
@@ -121,6 +128,21 @@ class Manuscript extends Model
     {
         return bccomp((string) ($this->free_value ?? '0'), '0', 2) > 0
             && bccomp((string) $this->bill, '0', 2) === 0;
+    }
+
+    /**
+     * Part of this month's bill was cancelled (App\Models\BillCancellation):
+     * the bill is shown as CORRECTED.
+     */
+    public function isCorrected(): bool
+    {
+        return bccomp((string) ($this->cancelled_value ?? '0'), '0', 2) > 0;
+    }
+
+    /** The month's whole bill was cancelled: something cancelled, nothing charged. */
+    public function isCancelledMonth(): bool
+    {
+        return $this->isCorrected() && bccomp((string) $this->bill, '0', 2) === 0;
     }
 
     /**

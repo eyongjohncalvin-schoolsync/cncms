@@ -16,6 +16,7 @@
         "audit_log": "Journal d'audit",
         "arrears_adjustments": "Ajustements d'arriérés",
         "compensation": "Compensations",
+        "bill_cancellations": "Annulations de factures",
         "late_registrations": "Enregistrements tardifs",
         "opening_balances": "Soldes d'ouverture",
         "receipt_stock": "Stock de reçus",

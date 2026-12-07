@@ -41,6 +41,7 @@ import { InstallationCard } from '@/components/customers/InstallationCard';
 import { LateRegistrationCard } from '@/components/customers/LateRegistrationCard';
 import { OneOffChargesCard } from '@/components/customers/OneOffChargesCard';
 import { FreeMonthsCard } from '@/components/customers/FreeMonthsCard';
+import { BillCancellationsCard } from '@/components/customers/BillCancellationsCard';
 import { FieldInstallationCard } from '@/components/customers/FieldInstallationCard';
 import { paymentPurposeLabel } from '@/lib/paymentPurpose';
 import { formatCurrency } from '@/lib/formatCurrency';
@@ -547,6 +548,13 @@ export default function CustomersShow({ customer, bills = [] }: { customer: Cust
             {customer.free_months && (
                 <div className="animate-fade-up mt-6" style={{ animationDelay: '0.145s' }}>
                     <FreeMonthsCard customerUuid={customer.uuid} freeMonths={customer.free_months} coverage={customer.coverage} />
+                </div>
+            )}
+
+            {/* Cancelling a bill sent by mistake — only for someone who asks for or decides them. */}
+            {customer.bill_cancellations && (
+                <div className="animate-fade-up mt-6" style={{ animationDelay: '0.147s' }}>
+                    <BillCancellationsCard customerUuid={customer.uuid} billCancellations={customer.bill_cancellations} />
                 </div>
             )}
 

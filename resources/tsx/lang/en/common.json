@@ -16,6 +16,7 @@
         "audit_log": "Audit Log",
         "arrears_adjustments": "Arrears Adjustments",
         "compensation": "Compensation",
+        "bill_cancellations": "Bill cancellations",
         "late_registrations": "Late registrations",
         "opening_balances": "Opening Balances",
         "receipt_stock": "Receipt Stock",

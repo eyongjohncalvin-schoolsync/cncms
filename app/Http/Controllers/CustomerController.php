@@ -17,6 +17,7 @@ use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\SuspendCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Models\ArrearsAdjustment;
+use App\Models\BillCancellation;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerCharge;
@@ -31,6 +32,7 @@ use App\Models\Upload;
 use App\Models\User;
 use App\Models\Zone;
 use App\Services\ArrearsAdjustmentService;
+use App\Services\BillCancellationService;
 use App\Services\CustomerChargeService;
 use App\Services\CustomerCoverageService;
 use App\Services\CustomerImportService;
@@ -789,6 +791,7 @@ class CustomerController extends Controller
                 'prepaid_months_remaining' => (int) $customer->latestManuscript->prepaid_months_remaining,
                 'prepaid_rate' => $customer->latestManuscript->prepaid_rate,
                 'free_value' => (string) $customer->latestManuscript->free_value,
+                'cancelled_value' => (string) $customer->latestManuscript->cancelled_value,
                 'period' => $customer->latestManuscript->period,
             ] : null,
             // Each block only for a role allowed to see it (owner, 2026-11-02).
@@ -804,6 +807,11 @@ class CustomerController extends Controller
             // paid until Mar · first bill Apr") — installation phase 2.
             'free_months' => $this->shapeFreeMonths($customer),
             'coverage' => app(CustomerCoverageService::class)->summarize($customer),
+            // Cancelling a bill sent by mistake (2026-12-06) — only for
+            // someone who asks for or decides cancellations.
+            'bill_cancellations' => request()->user()->can('viewAny', BillCancellation::class)
+                ? app(BillCancellationService::class)->forCustomer($customer, request()->user())
+                : null,
             // A customer an agent registered in the field (phase 3): what
             // they proposed, the office's decision, and the activation form.
             'field_installation' => $this->shapeFieldInstallation($customer),

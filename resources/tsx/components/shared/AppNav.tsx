@@ -20,6 +20,7 @@ import {
     IconShieldLock,
     IconScale,
     IconGift,
+    IconFileX,
     IconBook2,
     IconSend,
     IconReceipt,
@@ -148,6 +149,9 @@ const arrearsAdjustmentsNavItem = { href: '/arrears-adjustments', labelKey: 'com
 // CompensationBatchPolicy::viewAny → `compensation.view` (since 2026-11-02).
 const compensationNavItem = { href: '/compensation', labelKey: 'common.compensation', icon: IconGift, accent: 'pink' as const };
 
+// Bill cancellations (2026-12-06): bills sent by mistake — for anyone who asks for or decides them.
+const billCancellationsNavItem = { href: '/bill-cancellations', labelKey: 'common.bill_cancellations', icon: IconFileX, accent: 'red' as const };
+
 // Opening balances — OpeningBalanceBatchPolicy::viewAny → any of the three
 // `opening_balances.*` permissions.
 const openingBalancesNavItem = { href: '/opening-balances', labelKey: 'common.opening_balances', icon: IconBook2, accent: 'emerald' as const };
@@ -228,6 +232,7 @@ export function buildVisibleNavItems(permissions: string[] = [], branchFenced = 
         ...(can('expenditures.dashboard') ? [resourcesNavItem] : []),
         ...(can('arrears.view') ? [arrearsAdjustmentsNavItem] : []),
         ...(can('compensation.view') ? [compensationNavItem] : []),
+        ...(canAny('bills.cancel_request', 'bills.cancel_approve', 'bills.cancel_approve_final') ? [billCancellationsNavItem] : []),
         ...(canAny('opening_balances.view', 'opening_balances.enter', 'opening_balances.approve') ? [openingBalancesNavItem] : []),
         ...(can('receipts.manage_stock') ? [receiptStockNavItem] : []),
         ...(canAny('cash.view', 'cash.receive') ? [cashBookNavItem] : []),

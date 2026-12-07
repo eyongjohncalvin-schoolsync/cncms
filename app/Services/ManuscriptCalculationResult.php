@@ -66,6 +66,10 @@ final readonly class ManuscriptCalculationResult
         // Services paid ahead THIS month on their own (D15) — the next run
         // bills each of them once when its months end (owner, 2026-10-26).
         public array $coveredServiceIds = [],
+        // What a bill cancellation (App\Models\BillCancellation) took off
+        // this month's charge — `bill` is already net of it; the bill shows
+        // it as CORRECTED.
+        public string $cancelledValue = '0.00',
     ) {}
 
     /**
@@ -87,13 +91,14 @@ final readonly class ManuscriptCalculationResult
             // normally (that month's bill, nothing owed) — owner, 2026-10-26.
             'covered' => $this->isCovered(),
             'covered_services' => $this->coveredServiceIds === [] ? null : array_values(array_map('intval', $this->coveredServiceIds)),
+            'cancelled_value' => $this->cancelledValue,
         ];
     }
 
-    /** The month was free or paid ahead (not merely frozen by a disconnection). */
+    /** The month was free, paid ahead or its bill cancelled (not merely frozen by a disconnection). */
     public function isCovered(): bool
     {
-        return $this->isFrozen && in_array($this->frozenReason, ['prepaid', 'free'], true);
+        return $this->isFrozen && in_array($this->frozenReason, ['prepaid', 'free', 'cancelled'], true);
     }
 
     /**

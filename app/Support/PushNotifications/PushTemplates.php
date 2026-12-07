@@ -31,6 +31,9 @@ final class PushTemplates
         'inbox.arrears' => [
             'warning' => ['title' => 'An arrears adjustment needs approval', 'body' => 'Tap to decide in your inbox.'],
         ],
+        'inbox.bill_cancellation' => [
+            'warning' => ['title' => 'A bill cancellation needs approval', 'body' => 'Open the website to decide.'],
+        ],
         'inbox.reversal' => [
             'warning' => ['title' => 'A collector asks to reverse a payment', 'body' => 'Tap to decide in your inbox.'],
         ],

@@ -108,6 +108,9 @@ class ManuscriptController extends Controller
             // Free months (installation phase 2): what the free services
             // would have cost — the register shows FREE, not PREPAID.
             'free_value' => (string) $manuscript->free_value,
+            // Bill cancellations (2026-12-06): what came off this bill — CANCELLED / corrected.
+            'cancelled_value' => (string) $manuscript->cancelled_value,
+            'needs_resend' => (bool) $manuscript->needs_resend,
             'period' => $manuscript->period,
             'status' => $manuscript->customer->status,
             // Built from THIS row's own manuscript (not necessarily the

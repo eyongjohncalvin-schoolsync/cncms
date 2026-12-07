@@ -59,17 +59,28 @@ final class BillNotificationService
             return null;
         }
 
-        // Nothing due — a free month, a prepaid month, credit covering the
-        // bill (installation phase 2): no reminder to send.
-        if (bccomp((string) $manuscript->total_bill, '0', 2) <= 0) {
-            return null;
-        }
-
         $company = Company::forBranch($customer->branch_id);
         // `!Y-m` — reset day/time to base first so a short target month never
         // rolls forward when this runs on the 29th–31st (see the fuller note
         // in ManuscriptService::buildBillData()).
         $periodLabel = Carbon::createFromFormat('!Y-m', $manuscript->period)->format('F Y');
+        $cancelled = number_format((float) $manuscript->cancelled_value, 0, '.', ',');
+
+        // Nothing due — a free month, a prepaid month, credit covering the
+        // bill (installation phase 2): no reminder to send. Unless a bill
+        // already sent was cancelled (2026-12-06): the customer is told.
+        if (bccomp((string) $manuscript->total_bill, '0', 2) <= 0) {
+            if (! $manuscript->isCorrected()) {
+                return null;
+            }
+
+            return implode("\n", [
+                "Hello {$customer->name}, this is ".($company?->name ?? 'us').'.',
+                "Your bill for {$periodLabel} has been corrected: {$cancelled} FCFA was cancelled and you have nothing to pay this month.",
+                'See your corrected bill: '.PaymentReceiptLink::bill($customer, $manuscript->period),
+                'Sorry for the mistake, and thank you for staying connected.',
+            ]);
+        }
         $deadline = Company::paymentDeadlineLabel($manuscript->period);
 
         // total_bill (bill + total_arrears - credit, clamped to 0 — see
@@ -80,11 +91,17 @@ final class BillNotificationService
         // actually due.
         $amount = number_format((float) $manuscript->total_bill, 0, '.', ',');
 
-        $lines = [
-            "Hello {$customer->name}, this is a reminder from ".($company?->name ?? 'us').'.',
-            "Your current bill for {$periodLabel} is {$amount} FCFA, due by {$deadline}.",
-            'See your bill: '.PaymentReceiptLink::bill($customer, $manuscript->period),
-        ];
+        $lines = $manuscript->isCorrected()
+            ? [
+                "Hello {$customer->name}, this is ".($company?->name ?? 'us').'.',
+                "Your bill for {$periodLabel} has been corrected: {$cancelled} FCFA was cancelled. You now owe {$amount} FCFA, due by {$deadline}.",
+                'See your corrected bill: '.PaymentReceiptLink::bill($customer, $manuscript->period),
+            ]
+            : [
+                "Hello {$customer->name}, this is a reminder from ".($company?->name ?? 'us').'.',
+                "Your current bill for {$periodLabel} is {$amount} FCFA, due by {$deadline}.",
+                'See your bill: '.PaymentReceiptLink::bill($customer, $manuscript->period),
+            ];
 
         if ($company?->momo_number) {
             $lines[] = 'Pay via MOMO: '.$company->momo_number.($company->momo_name ? " ({$company->momo_name})" : '');

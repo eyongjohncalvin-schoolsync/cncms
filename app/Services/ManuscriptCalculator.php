@@ -126,6 +126,12 @@ use Illuminate\Support\Collection;
  *    ledger and pay-ahead rule (D18) — there is no separate rule for new
  *    customers. billing_starts_period is only the installation month:
  *    nothing is billed before it.
+ *
+ * Bill cancellations (owner, 2026-12-06, App\Models\BillCancellation) are
+ * read from the same plan: the month's charge is net of them (so `bill`,
+ * the collectors' target, drops), cancelled_value records what came off,
+ * and a month whose whole bill was cancelled is covered (reason
+ * 'cancelled'): it uses no prepaid month and the next month is billed once.
  */
 final class ManuscriptCalculator
 {
@@ -206,9 +212,13 @@ final class ManuscriptCalculator
         // old-system date — are paid. The first month after them is billed
         // normally: that month's bill once, nothing owed (never "owed + the
         // bill on top"). From the next month the customer is like everyone.
+        // A month whose whole bill was cancelled counts as covered too
+        // (owner, 2026-12-06): a customer told "your bill starts in
+        // January" gets January's bill once, as after free months.
         $justUncovered = ! $isFirstRun && (
             (bool) $previousManuscript->covered
             || ($hasPlan && $freeMonths->isFullyFree((string) $previousManuscript->period, $fullBill))
+            || ($hasPlan && $freeMonths->isFullyCancelled((string) $previousManuscript->period, $fullBill))
         );
 
         // Before the installation month nothing is billed at all — like a
@@ -243,11 +253,14 @@ final class ManuscriptCalculator
                 prepaidMonthsRemaining: $previousPrepaidMonths,
                 prepaidRate: $previousPrepaidRate,
                 servicePrepaid: $previousServicePrepaid,
+                cancelledValue: $hasPlan ? $freeMonths->cancelledValue($period, $fullBill) : '0.00',
             );
         }
 
         $freeValue = $hasPlan ? $freeMonths->freeValue($period, $fullBill) : '0.00';
         $fullyFree = $hasPlan && $freeMonths->isFullyFree($period, $fullBill);
+        // The month's whole bill was cancelled (App\Models\BillCancellation).
+        $fullyCancelled = $hasPlan && $freeMonths->isFullyCancelled($period, $fullBill);
 
         $expiringPayments = $eligibleVerifiedPayments
             ->filter(fn (Payment $payment): bool => $payment->expiration_date !== null);
@@ -264,9 +277,10 @@ final class ManuscriptCalculator
             [$totalArrears, $credit] = $this->splitNet($this->add($this->sub($previousArrears, $previousCredit), $adjustmentNet));
 
             // D6 (free first, then paid months): a month that is entirely
-            // free does not use up a legacy prepaid window — push its end
-            // back one month so the customer keeps every month they paid for.
-            $paymentExpiration = $fullyFree ? $candidateExpiration->copy()->addMonthNoOverflow() : $candidateExpiration;
+            // free — or whose bill was cancelled — does not use up a legacy
+            // prepaid window: push its end back one month so the customer
+            // keeps every month they paid for.
+            $paymentExpiration = $fullyFree || $fullyCancelled ? $candidateExpiration->copy()->addMonthNoOverflow() : $candidateExpiration;
 
             return new ManuscriptCalculationResult(
                 bill: $hasPlan ? $freeMonths->charge($period, $fullBill) : $fullBill,
@@ -288,6 +302,7 @@ final class ManuscriptCalculator
                 prepaidRate: $previousPrepaidRate,
                 freeValue: $freeValue,
                 servicePrepaid: $previousServicePrepaid,
+                cancelledValue: $hasPlan ? $freeMonths->cancelledValue($period, $fullBill) : '0.00',
             );
         }
 
@@ -325,16 +340,26 @@ final class ManuscriptCalculator
 
         $coveredServiceIds = [];
 
+        // A month whose whole bill was cancelled uses no month paid upfront.
+        $wholeBillCancelled = $hasPlan && $freeMonths->hasFullCancellation($period);
+
         foreach ($servicePrepaid as $serviceId => $state) {
-            if ($state['months'] > 0 && isset($freeMonths->servicePrices[$serviceId]) && ! $freeMonths->isServiceFree($serviceId, $period)) {
+            if (! $wholeBillCancelled && $state['months'] > 0 && isset($freeMonths->servicePrices[$serviceId]) && ! $freeMonths->isServiceFree($serviceId, $period)) {
                 $coveredServiceIds[] = $serviceId;
                 $servicePrepaid[$serviceId]['months']--;
             }
         }
 
         $billDue = $hasPlan || $coveredServiceIds !== [] ? $freeMonths->charge($period, $fullBill, $coveredServiceIds) : $fullBill;
-        $nothingCharged = $this->compare($billDue, '0.00') === 0 && ($fullyFree || $coveredServiceIds !== []);
-        $chargedReason = $nothingCharged ? ($fullyFree && $coveredServiceIds === [] ? 'free' : 'prepaid') : null;
+        $cancelledValue = $hasPlan ? $freeMonths->cancelledValue($period, $fullBill, $coveredServiceIds) : '0.00';
+        $fullyCancelled = $hasPlan && $freeMonths->isFullyCancelled($period, $fullBill, $coveredServiceIds);
+        $nothingCharged = $this->compare($billDue, '0.00') === 0 && ($fullyFree || $coveredServiceIds !== [] || $fullyCancelled);
+        $chargedReason = match (true) {
+            ! $nothingCharged => null,
+            $fullyFree && $coveredServiceIds === [] => 'free',
+            $fullyCancelled && $coveredServiceIds === [] => 'cancelled',
+            default => 'prepaid',
+        };
 
         // What this month adds to what is owed. Normally the whole charge
         // (pay-ahead rule: owed now, and the bill shows it again on top). But
@@ -501,6 +526,7 @@ final class ManuscriptCalculator
                 freeValue: $freeValue,
                 servicePrepaid: $servicePrepaid,
                 coveredServiceIds: $coveredServiceIds,
+                cancelledValue: $cancelledValue,
             );
         }
 
@@ -544,6 +570,7 @@ final class ManuscriptCalculator
             freeValue: $freeValue,
             servicePrepaid: $servicePrepaid,
             coveredServiceIds: $coveredServiceIds,
+            cancelledValue: $cancelledValue,
         );
     }
 
