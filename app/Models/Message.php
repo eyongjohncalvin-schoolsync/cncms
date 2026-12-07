@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['customer_id', 'content', 'sid', 'status', 'type', 'channel'])]
+#[Fillable(['customer_id', 'content', 'sid', 'status', 'type', 'channel', 'period', 'sent_by'])]
 #[RouteKey('uuid')]
 class Message extends Model
 {

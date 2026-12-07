@@ -47,6 +47,14 @@ class PaymentPolicy
     }
 
     /**
+     * Send a payment reminder from "Not paid yet" (owner, 2026-12-07).
+     */
+    public function sendReminder(User $user): bool
+    {
+        return $this->context->can('payments.send_reminder');
+    }
+
+    /**
      * The worker branch here is an explicit per-user grant, not a role
      * widening — a plain `'worker'` added to isAnyOf(...) below would open
      * payment-recording to EVERY worker, which is not what was asked for.

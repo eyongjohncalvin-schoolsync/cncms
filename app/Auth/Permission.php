@@ -104,6 +104,8 @@ enum Permission: string
      * live, before the next manuscript is generated (owner, 2026-11-28).
      */
     case PaymentsViewUnpaid = 'payments.view_unpaid';
+    /** Send a friendly WhatsApp payment reminder from "Not paid yet" (owner, 2026-12-07). */
+    case PaymentsSendReminder = 'payments.send_reminder';
 
     // ---- Manuscripts -------------------------------------------------
     case ManuscriptsView = 'manuscripts.view';

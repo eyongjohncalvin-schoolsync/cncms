@@ -45,6 +45,8 @@ final class PermissionSplits
         'bills.cancel_request' => ['compensation.request'],
         'bills.cancel_approve' => ['compensation.approve'],
         'bills.cancel_approve_final' => ['arrears.approve_final'],
+        // Payment reminders (2026-12-07): those who see "Not paid yet".
+        'payments.send_reminder' => ['payments.view_unpaid'],
     ];
 
     /**

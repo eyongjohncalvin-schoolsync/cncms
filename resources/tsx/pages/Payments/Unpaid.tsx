@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { IconBrandWhatsapp } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { SelectInput } from '@/components/ui/SelectInput';
@@ -12,16 +13,17 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { formatCurrency } from '@/lib/formatCurrency';
 import type { PaginatedResponse, UnpaidCustomer, UnpaidSummary } from '@/types';
 
-type Tab = 'unpaid' | 'pending';
+type Tab = 'unpaid' | 'owing' | 'pending';
 
 interface PaymentsUnpaidProps {
     month: string;
     currentMonth: string;
-    filters: { zone_uuid: string | null; tab: Tab; search: string | null };
+    filters: { zone_uuid: string | null; tab: Tab; search: string | null; not_reminded: boolean };
     summary: UnpaidSummary;
     customers: PaginatedResponse<UnpaidCustomer>;
     zones: { uuid: string; name: string }[];
     canRecordPayment: boolean;
+    canRemind: boolean;
 }
 
 function monthLabel(month: string): string {
@@ -38,12 +40,20 @@ function monthLabel(month: string): string {
  * covering the bill. Customers whose payment is recorded but not yet verified
  * are on their own tab.
  */
-export default function PaymentsUnpaid({ month, currentMonth, filters, summary, customers, zones, canRecordPayment }: PaymentsUnpaidProps) {
+export default function PaymentsUnpaid({ month, currentMonth, filters, summary, customers, zones, canRecordPayment, canRemind }: PaymentsUnpaidProps) {
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState(filters.search ?? '');
 
-    function visit(changes: Partial<{ month: string; zone_uuid: string | null; tab: Tab; search: string | null }>) {
-        const params = { month, zone_uuid: filters.zone_uuid, tab: filters.tab, search: filters.search, ...changes };
+    function visit(changes: Partial<{ month: string; zone_uuid: string | null; tab: Tab; search: string | null; not_reminded: boolean }>) {
+        const { not_reminded: notReminded = filters.not_reminded, ...rest } = changes;
+        const params = {
+            month,
+            zone_uuid: filters.zone_uuid,
+            tab: filters.tab,
+            search: filters.search,
+            ...rest,
+            not_reminded: notReminded ? '1' : null,
+        };
 
         router.get(
             '/payments/unpaid',
@@ -62,8 +72,20 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
         visit({ search: search.trim() || null });
     }
 
+    /** Opens WhatsApp with the reminder, then records it (owner, 2026-12-07). */
+    function remind(customer: UnpaidCustomer) {
+        if (!customer.reminder_url) {
+            return;
+        }
+        window.open(customer.reminder_url, '_blank', 'noopener');
+        router.post(`/payments/unpaid/${customer.uuid}/remind`, {}, { preserveScroll: true, preserveState: true });
+    }
+
+    const showReminders = filters.tab !== 'pending';
+
     const tabs: { key: Tab; label: string; count: number }[] = [
         { key: 'unpaid', label: 'Not paid', count: summary.unpaid_count },
+        { key: 'owing', label: 'Paid part, still owing', count: summary.owing_count },
         { key: 'pending', label: 'Paid, waiting for verification', count: summary.pending_count },
     ];
 
@@ -79,11 +101,17 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
                 </p>
             </div>
 
-            <div className="animate-fade-up mb-6 grid gap-4 sm:grid-cols-2">
+            <div className="animate-fade-up mb-6 grid gap-4 sm:grid-cols-3">
                 <StatCard
                     label="Not paid"
                     value={String(summary.unpaid_count)}
                     hint={`${formatCurrency(summary.unpaid_total)} of monthly bills`}
+                    tone="red"
+                />
+                <StatCard
+                    label="Paid part, still owing"
+                    value={String(summary.owing_count)}
+                    hint={`${formatCurrency(summary.owing_total)} left to pay`}
                     tone="red"
                 />
                 <StatCard
@@ -133,6 +161,17 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
                             className="rounded-lg bg-white"
                         />
                     </form>
+                    {showReminders && (
+                        <label className="mb-2 flex items-center gap-2 text-sm text-slate-700">
+                            <input
+                                type="checkbox"
+                                checked={filters.not_reminded}
+                                onChange={(e) => visit({ not_reminded: e.target.checked })}
+                                className="rounded border-slate-300"
+                            />
+                            Not reminded yet
+                        </label>
+                    )}
                     {loading && <LoadingSpinner className="mb-2 text-slate-400" />}
                 </div>
             </div>
@@ -156,11 +195,19 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
 
             {customers.data.length === 0 ? (
                 <EmptyState
-                    title={filters.tab === 'unpaid' ? 'Everyone has paid' : 'Nothing waiting for verification'}
+                    title={
+                        filters.tab === 'pending'
+                            ? 'Nothing waiting for verification'
+                            : filters.not_reminded
+                              ? 'Everyone here has been reminded'
+                              : filters.tab === 'owing'
+                                ? 'Nobody paid only part of the bill'
+                                : 'Everyone has paid'
+                    }
                     description={
-                        filters.tab === 'unpaid'
-                            ? 'Every active customer in view has paid or is covered for this month.'
-                            : 'No customer in this list has a payment waiting for verification.'
+                        filters.tab === 'pending'
+                            ? 'No customer in this list has a payment waiting for verification.'
+                            : 'Every active customer in view has paid or is covered for this month.'
                     }
                 />
             ) : (
@@ -173,8 +220,11 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
                             <Th>Phone</Th>
                             <Th>Monthly bill</Th>
                             <Th>Bill total due</Th>
+                            {filters.tab === 'owing' && <Th>Paid</Th>}
+                            {filters.tab === 'owing' && <Th>Still to pay</Th>}
                             {filters.tab === 'pending' ? <Th>Recorded, not verified</Th> : <Th>Last paid</Th>}
-                            {canRecordPayment && filters.tab === 'unpaid' && <Th></Th>}
+                            {showReminders && <Th>Reminder</Th>}
+                            {canRecordPayment && filters.tab !== 'pending' && <Th></Th>}
                         </TableHead>
                         <TableBody>
                             {customers.data.map((customer) => (
@@ -189,12 +239,19 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
                                     <Td>{customer.phone ?? '—'}</Td>
                                     <Td>{formatCurrency(customer.bill)}</Td>
                                     <Td>{customer.amount_due !== null ? formatCurrency(customer.amount_due) : '—'}</Td>
+                                    {filters.tab === 'owing' && <Td>{customer.paid_amount !== null ? formatCurrency(customer.paid_amount) : '—'}</Td>}
+                                    {filters.tab === 'owing' && <Td className="font-semibold text-red-700">{formatCurrency(customer.owed)}</Td>}
                                     {filters.tab === 'pending' ? (
                                         <Td>{customer.pending_amount !== null ? formatCurrency(customer.pending_amount) : '—'}</Td>
                                     ) : (
                                         <Td>{customer.last_payment_date ?? 'Never'}</Td>
                                     )}
-                                    {canRecordPayment && filters.tab === 'unpaid' && (
+                                    {showReminders && (
+                                        <Td>
+                                            <ReminderCell customer={customer} canRemind={canRemind} onRemind={() => remind(customer)} />
+                                        </Td>
+                                    )}
+                                    {canRecordPayment && filters.tab !== 'pending' && (
                                         <Td>
                                             <Link
                                                 href={`/payments/create?customer=${customer.uuid}`}
@@ -214,5 +271,37 @@ export default function PaymentsUnpaid({ month, currentMonth, filters, summary, 
                 </Card>
             )}
         </AppLayout>
+    );
+}
+
+function reminderDate(at: string): string {
+    return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+/** "Reminded 7 Dec by Kelvin", and the WhatsApp button (again, once reminded). */
+function ReminderCell({ customer, canRemind, onRemind }: { customer: UnpaidCustomer; canRemind: boolean; onRemind: () => void }) {
+    return (
+        <div className="flex flex-col gap-1">
+            {customer.reminded && (
+                <span className="text-xs text-slate-500">
+                    Reminded {reminderDate(customer.reminded.at)}
+                    {customer.reminded.by ? ` by ${customer.reminded.by}` : ''}
+                </span>
+            )}
+            {canRemind &&
+                (customer.reminder_url ? (
+                    <button
+                        type="button"
+                        onClick={onRemind}
+                        className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline"
+                    >
+                        <IconBrandWhatsapp size={16} stroke={1.75} />
+                        {customer.reminded ? 'Remind again' : 'Remind'}
+                    </button>
+                ) : (
+                    <span className="text-xs text-slate-400">No WhatsApp number</span>
+                ))}
+            {!canRemind && !customer.reminded && <span className="text-xs text-slate-400">—</span>}
+        </div>
     );
 }

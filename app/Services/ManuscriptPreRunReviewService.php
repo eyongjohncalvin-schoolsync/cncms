@@ -98,15 +98,18 @@ final class ManuscriptPreRunReviewService
      * split out into their own list instead of being mixed in.
      *
      * @param  int|list<int>|null  $zoneIds
-     * @return array{summary: array{unpaid_count: int, unpaid_total: string, pending_count: int, pending_total: string}, unpaid: list<array<string, mixed>>, pending: list<array<string, mixed>>}
+     * @return array{summary: array{unpaid_count: int, unpaid_total: string, pending_count: int, pending_total: string, owing_count: int, owing_total: string}, unpaid: list<array<string, mixed>>, pending: list<array<string, mixed>>, owing: list<array<string, mixed>>}
      */
     public function unpaidForBillMonth(string $billMonth, int|array|null $zoneIds = null): array
     {
         $nextPeriod = Carbon::createFromFormat('!Y-m', $billMonth)->addMonthNoOverflow()->format('Y-m');
 
-        ['flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDates] = $this->flagged($nextPeriod, $zoneIds, null);
+        [
+            'flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDates,
+            'partly_paid' => $partlyPaid, 'paid' => $paid,
+        ] = $this->flagged($nextPeriod, $zoneIds, null);
 
-        $ids = $flagged->pluck('id')->all();
+        $ids = [...$flagged->pluck('id')->all(), ...$partlyPaid->pluck('id')->all()];
 
         $pendingByCustomer = $ids === [] ? collect() : Payment::query()
             ->whereIn('customer_id', $ids)
@@ -126,11 +129,28 @@ final class ManuscriptPreRunReviewService
 
         [$pending, $unpaid] = $flagged->partition(fn (Customer $customer): bool => $pendingByCustomer->has($customer->id));
 
+        // What is still owed on the $billMonth bill: what it asked for less what was paid towards it.
+        $owedBy = function (Customer $customer) use ($dueByCustomer, $paid, $charges): string {
+            $due = $dueByCustomer->has($customer->id) ? $this->normalize((string) $dueByCustomer[$customer->id]) : $charges[$customer->id];
+            $owed = bcsub($due, $paid->get($customer->id, '0.00'), self::SCALE);
+
+            return bccomp($owed, '0', self::SCALE) > 0 ? $owed : '0.00';
+        };
+
+        // Paid part of the bill: still owing (owner, 2026-12-07) — a recorded,
+        // unverified payment means the office has not checked the rest yet.
+        $owing = $partlyPaid
+            ->reject(fn (Customer $customer): bool => $pendingByCustomer->has($customer->id))
+            ->filter(fn (Customer $customer): bool => $dueByCustomer->has($customer->id) && bccomp($owedBy($customer), '0', self::SCALE) > 0)
+            ->values();
+
         $row = fn (Customer $customer): array => [
             ...$this->shape($customer, $lastPaymentDates->get($customer->id), $charges[$customer->id]),
             'account_code' => $customer->accountCode(),
             'amount_due' => $dueByCustomer->has($customer->id) ? $this->normalize((string) $dueByCustomer[$customer->id]) : null,
             'pending_amount' => $pendingByCustomer->has($customer->id) ? $this->normalize((string) $pendingByCustomer[$customer->id]) : null,
+            'paid_amount' => $paid->get($customer->id),
+            'owed' => $owedBy($customer),
         ];
 
         return [
@@ -142,9 +162,12 @@ final class ManuscriptPreRunReviewService
                     fn (string $carry, Customer $customer): string => bcadd($carry, $this->normalize((string) $pendingByCustomer[$customer->id]), self::SCALE),
                     '0.00'
                 ),
+                'owing_count' => $owing->count(),
+                'owing_total' => $owing->reduce(fn (string $carry, Customer $customer): string => bcadd($carry, $owedBy($customer), self::SCALE), '0.00'),
             ],
             'unpaid' => $unpaid->map($row)->values()->all(),
             'pending' => $pending->map($row)->values()->all(),
+            'owing' => $owing->map($row)->values()->all(),
         ];
     }
 
@@ -164,12 +187,13 @@ final class ManuscriptPreRunReviewService
         $candidates = $this->customers->activeWithLatestManuscript($zoneIds);
         $customerIds = $candidates->pluck('id')->all();
 
+        // customer id => what they have paid towards P (verified, not yet consumed by another month).
         $customerIdsWithEligiblePayment = Payment::query()
             ->whereIn('customer_id', $customerIds)
             ->eligibleForPeriod($period)
-            ->pluck('customer_id')
-            ->unique()
-            ->flip();
+            ->groupBy('customer_id')
+            ->selectRaw('customer_id, SUM(amount) as paid')
+            ->pluck('paid', 'customer_id');
 
         $lastPaymentDateByCustomer = $this->lastPaymentDates($customerIds);
 
@@ -199,7 +223,21 @@ final class ManuscriptPreRunReviewService
             ->reject(fn (Customer $customer): bool => $this->coveredByCredit($customer, $charges[$customer->id]))
             ->values();
 
-        return ['flagged' => $flagged, 'charges' => $charges, 'last_payment_dates' => $lastPaymentDateByCustomer];
+        // Paid something towards P, but not all of it — "still owing"
+        // (unpaidForBillMonth() compares it with what the bill asked for).
+        $partlyPaid = $candidates
+            ->filter(fn (Customer $customer): bool => $customerIdsWithEligiblePayment->has($customer->id))
+            ->reject(fn (Customer $customer): bool => bccomp($charges[$customer->id], '0', self::SCALE) <= 0)
+            ->reject(fn (Customer $customer): bool => $this->coveredByPrepaidWindow($customer, $asOf))
+            ->values();
+
+        return [
+            'flagged' => $flagged,
+            'charges' => $charges,
+            'last_payment_dates' => $lastPaymentDateByCustomer,
+            'partly_paid' => $partlyPaid,
+            'paid' => $customerIdsWithEligiblePayment->map(fn ($paid): string => $this->normalize((string) $paid)),
+        ];
     }
 
     /**

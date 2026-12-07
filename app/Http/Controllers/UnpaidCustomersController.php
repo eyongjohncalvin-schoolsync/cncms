@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Zone;
 use App\Services\ManuscriptPreRunReviewService;
+use App\Services\PaymentReminderService;
 use App\Services\ZoneService;
 use App\Support\BusinessTimezone;
 use App\Support\TenantContext;
@@ -31,6 +33,7 @@ class UnpaidCustomersController extends Controller
     public function __construct(
         private readonly ManuscriptPreRunReviewService $review,
         private readonly ZoneService $zones,
+        private readonly PaymentReminderService $reminders,
         private readonly TenantContext $context,
     ) {}
 
@@ -56,12 +59,28 @@ class UnpaidCustomersController extends Controller
         // Nothing picked: everything for an office role, their own zones for a zone-limited one.
         $zoneIds = $picked ?? $this->context->zoneIds;
 
-        $tab = $request->string('tab')->toString() === 'pending' ? 'pending' : 'unpaid';
+        $requestedTab = $request->string('tab')->toString();
+        $tab = in_array($requestedTab, ['pending', 'owing'], true) ? $requestedTab : 'unpaid';
         $search = trim($request->string('search')->toString());
+        $notReminded = $request->boolean('not_reminded');
 
         $result = $this->review->unpaidForBillMonth($month, $zoneIds);
 
         $rows = collect($result[$tab]);
+
+        // Reminders about this month's bill (owner, 2026-12-07) — only for
+        // the month still open, to customers still owing something.
+        $canRemind = $month === $currentMonth && $tab !== 'pending' && $this->context->can('payments.send_reminder');
+        $customersByUuid = Customer::query()->whereIn('uuid', $rows->pluck('uuid'))->get(['id', 'uuid', 'name', 'phone', 'branch_id'])->keyBy('uuid');
+        $reminded = $this->reminders->lastReminders($customersByUuid->pluck('id')->all(), $month);
+        $rows = $rows->map(fn (array $row): array => [
+            ...$row,
+            'reminded' => $reminded->get($customersByUuid->get($row['uuid'])?->id),
+        ]);
+
+        if ($notReminded) {
+            $rows = $rows->filter(fn (array $row): bool => $row['reminded'] === null);
+        }
 
         if ($search !== '') {
             $needle = Str::lower($search);
@@ -70,7 +89,19 @@ class UnpaidCustomersController extends Controller
 
         $page = max(1, $request->integer('page', 1));
         $paginator = new LengthAwarePaginator(
-            $rows->forPage($page, self::PER_PAGE)->values(),
+            // The WhatsApp link only for the rows on screen (it is a full message each).
+            $rows->forPage($page, self::PER_PAGE)->map(function (array $row) use ($canRemind, $customersByUuid, $month): array {
+                $customer = $customersByUuid->get($row['uuid']);
+
+                return [
+                    ...$row,
+                    'reminder_url' => $canRemind && $customer !== null
+                        ? $this->reminders->whatsappLink($customer, $this->reminders->compose(
+                            $customer, $month, $row['owed'], $row['paid_amount'] ?? '0.00', $row['amount_due'] !== null,
+                        ))
+                        : null,
+                ];
+            })->values(),
             $rows->count(),
             self::PER_PAGE,
             $page,
@@ -80,7 +111,7 @@ class UnpaidCustomersController extends Controller
         return Inertia::render('Payments/Unpaid', [
             'month' => $month,
             'currentMonth' => $currentMonth,
-            'filters' => ['zone_uuid' => $zoneUuid, 'tab' => $tab, 'search' => $search !== '' ? $search : null],
+            'filters' => ['zone_uuid' => $zoneUuid, 'tab' => $tab, 'search' => $search !== '' ? $search : null, 'not_reminded' => $notReminded],
             'summary' => $result['summary'],
             'customers' => [
                 'data' => $paginator->items(),
@@ -99,6 +130,7 @@ class UnpaidCustomersController extends Controller
                 ->all(),
             // Only for the month still open — a past month is closed (owner, 2026-11-28).
             'canRecordPayment' => $month === $currentMonth && $this->context->can('payments.create'),
+            'canRemind' => $canRemind,
         ]);
     }
 }

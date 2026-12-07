@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentReceiptController;
+use App\Http\Controllers\PaymentReminderController;
 use App\Http\Controllers\PaymentReversalRequestController;
 use App\Http\Controllers\UnpaidCustomersController;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,8 @@ Route::get('payments/reversal-requests', [PaymentReversalRequestController::clas
 Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
 // "Not paid yet" — who has not paid this month's bill, before the next manuscript (owner, 2026-11-28).
 Route::get('payments/unpaid', [UnpaidCustomersController::class, 'index'])->name('payments.unpaid');
+// A friendly WhatsApp payment reminder from "Not paid yet" (owner, 2026-12-07).
+Route::post('payments/unpaid/{customer}/remind', [PaymentReminderController::class, 'store'])->name('payments.unpaid.remind');
 Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
 Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
 

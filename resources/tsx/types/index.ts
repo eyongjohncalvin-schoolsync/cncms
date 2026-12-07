@@ -579,6 +579,14 @@ export interface UnpaidCustomer extends PreRunReviewCustomer {
     amount_due: string | null;
     /** Payments recorded but still waiting for verification ("pending" tab only). */
     pending_amount: string | null;
+    /** Verified payments towards this month's bill ("Still owing" tab), null when none. */
+    paid_amount: string | null;
+    /** What is still left to pay on this month's bill. */
+    owed: string;
+    /** The last payment reminder about this month's bill (owner, 2026-12-07). */
+    reminded: { at: string; by: string | null } | null;
+    /** wa.me link with the reminder; null when it cannot be sent (no usable number, not allowed, past month). */
+    reminder_url: string | null;
 }
 
 /** A row of /customers/missing-phone (MissingPhoneService) — an active customer with no usable WhatsApp number. */
@@ -605,6 +613,9 @@ export interface UnpaidSummary {
     unpaid_total: string;
     pending_count: number;
     pending_total: string;
+    /** Paid part of the bill, the rest still owed (owner, 2026-12-07). */
+    owing_count: number;
+    owing_total: string;
 }
 
 /** GET /manuscripts/pre-run-review's full JSON response shape. */
